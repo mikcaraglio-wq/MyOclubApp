@@ -4,8 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../ui/helpers.dart';
+import 'family_detail_screen.dart';
 
-/// Admin tab: invite codes and member roles.
+/// Admin tab: families (all profiles in the club) and member roles.
 class ManageScreen extends StatefulWidget {
   final String clubId;
   const ManageScreen({super.key, required this.clubId});
@@ -16,7 +17,7 @@ class ManageScreen extends StatefulWidget {
 
 class _ManageScreenState extends State<ManageScreen> {
   final _repo = Repo.instance;
-  late Future<(List<Invite>, List<ClubMember>)> _data;
+  late Future<(List<Family>, List<ClubMember>)> _data;
 
   @override
   void initState() {
@@ -24,10 +25,10 @@ class _ManageScreenState extends State<ManageScreen> {
     _data = _load();
   }
 
-  Future<(List<Invite>, List<ClubMember>)> _load() async {
-    final invites = await _repo.clubInvites(widget.clubId);
+  Future<(List<Family>, List<ClubMember>)> _load() async {
+    final families = await _repo.families(widget.clubId);
     final members = await _repo.clubMembers(widget.clubId);
-    return (invites, members);
+    return (families, members);
   }
 
   Future<void> _reload() async {
@@ -36,30 +37,24 @@ class _ManageScreenState extends State<ManageScreen> {
     await f;
   }
 
-  Future<void> _newInvite(String role) async {
+  Future<void> _newFamily() async {
+    final name = await askText(context,
+        title: 'New family', label: 'Family name', confirm: 'Create');
+    if (name == null || name.isEmpty) return;
     try {
-      final code = await _repo.createClubInvite(widget.clubId, role: role);
-      if (!mounted) return;
-      await showCodeDialog(
-        context,
-        title: role == 'admin' ? 'Admin invite code' : 'Member invite code',
-        code: code,
-        explanation: 'New members create an account, then tap '
-            '"Join a club with an invite code". Valid for 14 days.',
-      );
-      _reload();
+      final family = await _repo.createFamily(widget.clubId, name);
+      if (mounted) await _openFamily(family);
     } catch (e) {
       if (mounted) showError(context, e);
     }
   }
 
-  Future<void> _revoke(Invite i) async {
-    try {
-      await _repo.revokeInvite(i.id);
-      _reload();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
+  Future<void> _openFamily(Family f) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) =>
+          FamilyDetailScreen(clubId: widget.clubId, familyId: f.id),
+    ));
+    if (mounted) await _reload();
   }
 
   Future<void> _toggleRole(ClubMember m) async {
@@ -92,15 +87,14 @@ class _ManageScreenState extends State<ManageScreen> {
   @override
   Widget build(BuildContext context) {
     final me = Supabase.instance.client.auth.currentUser?.id;
-    return FutureBuilder<(List<Invite>, List<ClubMember>)>(
+    return FutureBuilder<(List<Family>, List<ClubMember>)>(
       future: _data,
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text(errorText(snap.error!)));
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final (invites, members) = snap.data!;
-        final active = invites.where((i) => i.isActive).toList();
+        final (families, members) = snap.data!;
         final text = Theme.of(context).textTheme;
 
         return RefreshIndicator(
@@ -108,40 +102,37 @@ class _ManageScreenState extends State<ManageScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text('Invite codes', style: text.titleMedium),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
+              Row(
                 children: [
+                  Expanded(
+                      child: Text('Families (${families.length})',
+                          style: text.titleMedium)),
                   FilledButton.icon(
-                    icon: const Icon(Icons.person_add),
-                    label: const Text('Member code'),
-                    onPressed: () => _newInvite('member'),
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.admin_panel_settings),
-                    label: const Text('Admin code'),
-                    onPressed: () => _newInvite('admin'),
+                    icon: const Icon(Icons.group_add),
+                    label: const Text('New family'),
+                    onPressed: _newFamily,
                   ),
                 ],
               ),
-              for (final i in active)
+              if (families.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Create a family, add its parents and children, '
+                      'then send each person their login link.'),
+                ),
+              for (final f in families)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: SelectableText(i.code,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, letterSpacing: 2)),
-                  subtitle: Text(
-                      '${i.role} · used ${i.uses}× · expires '
-                      '${i.expiresAt.day}/${i.expiresAt.month}'),
-                  trailing: IconButton(
-                    tooltip: 'Revoke',
-                    icon: const Icon(Icons.block),
-                    onPressed: () => _revoke(i),
-                  ),
+                  leading: const Icon(Icons.family_restroom),
+                  title: Text(f.name),
+                  subtitle: Text(f.people.isEmpty
+                      ? 'Nobody added yet'
+                      : f.people.map((p) => p.firstName).join(', ')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openFamily(f),
                 ),
               const Divider(height: 32),
-              Text('Members (${members.length})', style: text.titleMedium),
+              Text('Connected logins (${members.length})', style: text.titleMedium),
               for (final m in members)
                 ListTile(
                   contentPadding: EdgeInsets.zero,

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/models.dart';
 import '../ui/helpers.dart';
 
+/// Sign in, or create an account when the person comes from a login link
+/// ([invite]). Without a link there is no sign-up.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  final ProfileInvite? invite;
+  const SignInScreen({super.key, this.invite});
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -12,10 +16,9 @@ class SignInScreen extends StatefulWidget {
 
 class _SignInScreenState extends State<SignInScreen> {
   final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _signUp = false;
+  late bool _signUp = widget.invite != null;
   bool _busy = false;
 
   Future<void> _submit() async {
@@ -27,11 +30,14 @@ class _SignInScreenState extends State<SignInScreen> {
         final res = await auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          data: {'display_name': _name.text.trim()},
+          data: {'display_name': widget.invite!.fullName},
+          // The confirmation email brings the person back to this invitation.
+          emailRedirectTo: inviteLink(widget.invite!.token),
         );
         if (res.session == null && mounted) {
           showInfo(context,
-              'Account created. Check your email to confirm it, then sign in.');
+              'Account created. Check your email to confirm it, then sign in '
+              'here to finish.');
           setState(() => _signUp = false);
         }
       } else {
@@ -63,6 +69,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final invite = widget.invite;
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -81,15 +88,15 @@ class _SignInScreenState extends State<SignInScreen> {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineMedium),
                   const SizedBox(height: 24),
-                  if (_signUp)
-                    TextFormField(
-                      controller: _name,
-                      decoration:
-                          const InputDecoration(labelText: 'Your name'),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Required'
-                          : null,
+                  if (invite != null) ...[
+                    Text(
+                      "You're invited to ${invite.clubName} "
+                      'as ${invite.fullName}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
@@ -114,14 +121,15 @@ class _SignInScreenState extends State<SignInScreen> {
                     onPressed: _busy ? null : _submit,
                     child: Text(_signUp ? 'Create account' : 'Sign in'),
                   ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() => _signUp = !_signUp),
-                    child: Text(_signUp
-                        ? 'I already have an account'
-                        : 'New here? Create an account'),
-                  ),
+                  if (invite != null)
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _signUp = !_signUp),
+                      child: Text(_signUp
+                          ? 'I already have an account'
+                          : 'New here? Create an account'),
+                    ),
                   if (!_signUp)
                     TextButton(
                       onPressed: _busy ? null : _resetPassword,

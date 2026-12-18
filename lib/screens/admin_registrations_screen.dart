@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+
+import '../data/activity_models.dart';
+import '../data/activity_repository.dart';
+import '../ui/dates.dart';
+import '../ui/helpers.dart';
+
+/// Admin: everyone registered for an activity, with answers and a summary.
+class AdminRegistrationsScreen extends StatefulWidget {
+  final Activity activity;
+  final List<Question> questions;
+  const AdminRegistrationsScreen(
+      {super.key, required this.activity, required this.questions});
+
+  @override
+  State<AdminRegistrationsScreen> createState() => _AdminRegistrationsScreenState();
+}
+
+class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
+  late Future<List<Registration>> _data;
+  bool _showCancelled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _data = ActivityRepo.instance.allRegistrations(widget.activity.id!);
+  }
+
+  Future<void> _reload() async {
+    final f = ActivityRepo.instance.allRegistrations(widget.activity.id!);
+    setState(() => _data = f);
+    await f;
+  }
+
+  /// Counts per answer for questions marked "count in summary".
+  Map<Question, Map<String, int>> _tally(List<Registration> active) {
+    final out = <Question, Map<String, int>>{};
+    for (final q in widget.questions.where((q) => q.isPoll)) {
+      final counts = <String, int>{};
+      for (final r in active) {
+        if (!r.answers.containsKey(q.id)) continue;
+        final v = r.answers[q.id];
+        if (q.type == 'number') {
+          counts['Total'] = (counts['Total'] ?? 0) + ((v as num?)?.round() ?? 0);
+          continue;
+        }
+        final keys = v is List ? v.map((e) => e.toString()) : [answerText(q, v)];
+        for (final k in keys) {
+          counts[k] = (counts[k] ?? 0) + 1;
+        }
+      }
+      out[q] = counts;
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: Text('Registrations · ${widget.activity.title}')),
+      body: FutureBuilder<List<Registration>>(
+        future: _data,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text(errorText(snap.error!)));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+
+          final all = snap.data!;
+          final active = all.where((r) => r.isActive).toList();
+          final cancelled = all.where((r) => !r.isActive).toList();
+          final lateCount = cancelled.where((r) => r.status == 'cancelled_late').length;
+          final byCategory = <String, int>{};
+          for (final r in active) {
+            final c = r.category ?? '?';
+            byCategory[c] = (byCategory[c] ?? 0) + 1;
+          }
+          final tally = _tally(active);
+          final shown = _showCancelled ? all : active;
+
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('Summary', style: text.titleMedium),
+                const SizedBox(height: 4),
+                Text('${active.length} registered · ${cancelled.length - lateCount} '
+                    'cancelled in time · $lateCount cancelled late'),
+                if (byCategory.isNotEmpty)
+                  Text(byCategory.entries.map((e) => '${e.key}: ${e.value}').join(' · ')),
+                for (final e in tally.entries) ...[
+                  const SizedBox(height: 8),
+                  Text(e.key.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(e.value.isEmpty
+                      ? 'No answers'
+                      : e.value.entries.map((c) => '${c.key}: ${c.value}').join(' · ')),
+                ],
+                const Divider(height: 32),
+                Row(children: [
+                  Expanded(child: Text('Athletes', style: text.titleMedium)),
+                  FilterChip(
+                    label: Text('Show cancelled (${cancelled.length})'),
+                    selected: _showCancelled,
+                    onSelected: (v) => setState(() => _showCancelled = v),
+                  ),
+                ]),
+                for (final r in shown) _RegistrationCard(registration: r, questions: widget.questions),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RegistrationCard extends StatelessWidget {
+  final Registration registration;
+  final List<Question> questions;
+  const _RegistrationCard({required this.registration, required this.questions});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = registration;
+    final lines = <String>[
+      [
+        if (r.category != null) r.category!,
+        if (r.siCard != null) 'SI ${r.siCard}',
+        if (r.expectedAmount != null) formatEuro(r.expectedAmount!),
+      ].join(' · '),
+      for (final q in questions)
+        if (r.answers.containsKey(q.id)) '${q.label}: ${answerText(q, r.answers[q.id])}',
+      if (r.notes != null && r.notes!.isNotEmpty) 'Notes: ${r.notes}',
+      if (!r.isActive)
+        '${registrationStatuses[r.status]}'
+            '${r.cancelledAt != null ? ' on ${fmtDateTime(r.cancelledAt!)}' : ''}',
+    ].where((l) => l.isNotEmpty).toList();
+
+    return Card(
+      child: ListTile(
+        title: Text(r.athleteName ?? '?',
+            style: TextStyle(
+                decoration: r.isActive ? null : TextDecoration.lineThrough)),
+        subtitle: Text(lines.join('\n')),
+        isThreeLine: lines.length > 1,
+      ),
+    );
+  }
+}

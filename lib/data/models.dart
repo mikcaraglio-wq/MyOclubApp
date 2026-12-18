@@ -24,16 +24,36 @@ class Membership {
   }
 }
 
+/// Whether a person has connected a login to their profile.
+enum LoginStatus { none, linkSent, connected }
+
+/// A person in the club. Parents who don't compete are also stored here,
+/// with [participates] = false.
 class Athlete {
   final String id;
   final String clubId;
   final String firstName;
   final String lastName;
   final int? birthYear;
+
+  /// 'M' or 'W', as in the race categories; needed to propose a category.
+  final String? sex;
   final String? federationNumber;
   final String? siCard;
   final DateTime? medicalCertExpiry;
   final String? category;
+
+  final String? familyId;
+
+  /// 'parent' (any adult who manages themselves) or 'child'.
+  final String familyRole;
+
+  /// False for parents who don't take part in activities.
+  final bool participates;
+
+  /// Only filled in when the query includes access rows (and, for admins,
+  /// invites).
+  final LoginStatus login;
 
   /// How the current account relates to this athlete: 'self' or 'guardian'.
   final String? relation;
@@ -49,17 +69,23 @@ class Athlete {
     required this.firstName,
     required this.lastName,
     this.birthYear,
+    this.sex,
     this.federationNumber,
     this.siCard,
     this.medicalCertExpiry,
     this.category,
+    this.familyId,
+    this.familyRole = 'parent',
+    this.participates = true,
+    this.login = LoginStatus.none,
     this.relation,
     this.canEdit = false,
     this.balance = 0,
     this.pending = 0,
   });
 
-  String get fullName => '$firstName $lastName';
+  String get fullName => '$firstName $lastName'.trim();
+  bool get isChild => familyRole == 'child';
 
   factory Athlete.fromRow(
     Map<String, dynamic> a, {
@@ -74,10 +100,15 @@ class Athlete {
       firstName: a['first_name'] as String,
       lastName: a['last_name'] as String,
       birthYear: a['birth_year'] as int?,
+      sex: a['sex'] as String?,
       federationNumber: a['federation_number'] as String?,
       siCard: a['si_card'] as String?,
       medicalCertExpiry: expiry == null ? null : DateTime.parse(expiry),
       category: a['category'] as String?,
+      familyId: a['family_id'] as String?,
+      familyRole: a['family_role'] as String? ?? 'parent',
+      participates: a['participates'] as bool? ?? true,
+      login: _loginStatus(a),
       relation: relation,
       canEdit: canEdit,
       balance: _toDouble(balanceRow?['balance']),
@@ -86,38 +117,55 @@ class Athlete {
   }
 }
 
-class Invite {
-  final String id;
-  final String code;
-  final String role;
-  final DateTime expiresAt;
-  final bool revoked;
-  final int uses;
-  final int? maxUses;
+LoginStatus _loginStatus(Map<String, dynamic> a) {
+  final access = (a['athlete_access'] as List?) ?? const [];
+  if (access.any((r) => r['relation'] == 'self')) return LoginStatus.connected;
+  final invites = (a['invites'] as List?) ?? const [];
+  final open = invites.any((i) =>
+      i['revoked'] == false &&
+      (i['uses'] as int) == 0 &&
+      DateTime.parse(i['expires_at'] as String).isAfter(DateTime.now()));
+  return open ? LoginStatus.linkSent : LoginStatus.none;
+}
 
-  const Invite({
-    required this.id,
-    required this.code,
-    required this.role,
-    required this.expiresAt,
-    required this.revoked,
-    required this.uses,
-    this.maxUses,
+class Family {
+  final String id;
+  final String name;
+
+  /// Parents first, then children, each by name.
+  final List<Athlete> people;
+
+  const Family({required this.id, required this.name, this.people = const []});
+
+  factory Family.fromRow(Map<String, dynamic> r) {
+    final people = ((r['athletes'] as List?) ?? const [])
+        .map((a) => Athlete.fromRow(a as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.isChild != b.isChild
+          ? (a.isChild ? 1 : -1)
+          : a.fullName.compareTo(b.fullName));
+    return Family(
+        id: r['id'] as String, name: r['name'] as String, people: people);
+  }
+}
+
+/// What an invited person sees before connecting their login.
+class ProfileInvite {
+  final String token;
+  final String fullName;
+  final String clubName;
+
+  const ProfileInvite({
+    required this.token,
+    required this.fullName,
+    required this.clubName,
   });
 
-  bool get isActive =>
-      !revoked &&
-      expiresAt.isAfter(DateTime.now()) &&
-      (maxUses == null || uses < maxUses!);
-
-  factory Invite.fromRow(Map<String, dynamic> r) => Invite(
-        id: r['id'] as String,
-        code: r['code'] as String,
-        role: r['role'] as String,
-        expiresAt: DateTime.parse(r['expires_at'] as String),
-        revoked: r['revoked'] as bool,
-        uses: r['uses'] as int,
-        maxUses: r['max_uses'] as int?,
+  factory ProfileInvite.fromRow(String token, Map<String, dynamic> r) =>
+      ProfileInvite(
+        token: token,
+        fullName: '${r['first_name']} ${r['last_name']}'.trim(),
+        clubName: r['club_name'] as String,
       );
 }
 

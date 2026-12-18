@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../ui/helpers.dart';
-import 'athlete_form_screen.dart';
 
-/// The athletes this account manages (itself and/or children), with their
-/// club balance and the family total.
+/// The people this account manages (itself and/or children), with their club
+/// balance and the family total. Profiles are created and edited by club
+/// admins; members can change only the SI card.
 class FamilyScreen extends StatefulWidget {
   final String clubId;
   const FamilyScreen({super.key, required this.clubId});
@@ -31,65 +31,26 @@ class _FamilyScreenState extends State<FamilyScreen> {
     await f;
   }
 
-  Future<void> _addAthlete(bool hasSelf) async {
-    String relation = 'guardian';
-    if (!hasSelf) {
-      final choice = await showModalBottomSheet<String>(
-        context: context,
-        builder: (ctx) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.person),
-                title: const Text('Myself (I take part in activities)'),
-                onTap: () => Navigator.pop(ctx, 'self'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.child_care),
-                title: const Text('My child'),
-                onTap: () => Navigator.pop(ctx, 'guardian'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (choice == null) return;
-      relation = choice;
-    }
-    if (!mounted) return;
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) =>
-          AthleteFormScreen(clubId: widget.clubId, relation: relation),
-    ));
-    if (saved == true) _reload();
-  }
-
-  Future<void> _edit(Athlete a) async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => AthleteFormScreen(clubId: widget.clubId, athlete: a),
-    ));
-    if (saved == true) _reload();
-  }
-
-  Future<void> _linkCode(Athlete a, String relation) async {
+  Future<void> _changeSiCard(Athlete a) async {
+    final value = await askText(context,
+        title: 'SI card of ${a.firstName}',
+        label: 'SI card number',
+        confirm: 'Save',
+        initial: a.siCard ?? '',
+        keyboardType: TextInputType.number);
+    if (value == null || value == (a.siCard ?? '')) return;
     try {
-      final code = await _repo.createAthleteLinkCode(a.id, relation);
-      if (!mounted) return;
-      await showCodeDialog(
-        context,
-        title: relation == 'self'
-            ? 'Login code for ${a.firstName}'
-            : 'Code for another parent',
-        code: code,
-        explanation: relation == 'self'
-            ? '${a.firstName} creates an account, then taps '
-                '"I have a family link code" and enters this code. '
-                'Valid for 7 days, one use.'
-            : 'The other parent creates an account, then taps '
-                '"I have a family link code" and enters this code. '
-                'Valid for 7 days, one use.',
-      );
+      await _repo.updateSiCard(a.id, value);
+      await _reload();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _loginLink(Athlete a) async {
+    try {
+      final token = await _repo.createProfileLink(a.id);
+      if (mounted) await showLoginLink(context, a.firstName, token);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -105,40 +66,39 @@ class _FamilyScreenState extends State<FamilyScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final athletes = snap.data!;
-        final hasSelf = athletes.any((a) => a.relation == 'self');
         final total = athletes.fold<double>(0, (s, a) => s + a.balance);
 
-        return Scaffold(
-          floatingActionButton: FloatingActionButton.extended(
-            icon: const Icon(Icons.person_add),
-            label: Text(hasSelf ? 'Add child' : 'Add athlete'),
-            onPressed: () => _addAthlete(hasSelf),
-          ),
-          body: RefreshIndicator(
-            onRefresh: _reload,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              children: [
-                if (athletes.isEmpty)
-                  const Text(
-                    'No athletes yet. Add yourself if you take part, '
-                    'and add your children.',
-                  )
-                else
-                  _BalanceCard(total: total, count: athletes.length),
-                for (final a in athletes)
-                  _AthleteCard(
-                    athlete: a,
-                    onEdit: a.canEdit ? () => _edit(a) : null,
-                    onChildLogin: a.canEdit && a.relation == 'guardian'
-                        ? () => _linkCode(a, 'self')
-                        : null,
-                    onOtherParent: a.canEdit && a.relation == 'guardian'
-                        ? () => _linkCode(a, 'guardian')
-                        : null,
-                  ),
-              ],
-            ),
+        return RefreshIndicator(
+          onRefresh: _reload,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (athletes.isEmpty)
+                const Text(
+                  'Your login is not connected to a profile yet. '
+                  'Ask your club admin for your personal link.',
+                )
+              else
+                _BalanceCard(total: total, count: athletes.length),
+              for (final a in athletes)
+                _AthleteCard(
+                  athlete: a,
+                  onSiCard: a.canEdit && a.participates
+                      ? () => _changeSiCard(a)
+                      : null,
+                  onChildLogin: a.canEdit &&
+                          a.relation == 'guardian' &&
+                          a.login != LoginStatus.connected
+                      ? () => _loginLink(a)
+                      : null,
+                ),
+              if (athletes.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Something else to correct? '
+                      'Ask your club admin.'),
+                ),
+            ],
           ),
         );
       },
@@ -173,24 +133,28 @@ class _BalanceCard extends StatelessWidget {
 
 class _AthleteCard extends StatelessWidget {
   final Athlete athlete;
-  final VoidCallback? onEdit;
+  final VoidCallback? onSiCard;
   final VoidCallback? onChildLogin;
-  final VoidCallback? onOtherParent;
 
   const _AthleteCard({
     required this.athlete,
-    this.onEdit,
+    this.onSiCard,
     this.onChildLogin,
-    this.onOtherParent,
   });
 
   @override
   Widget build(BuildContext context) {
     final a = athlete;
+    final expiry = a.medicalCertExpiry;
     final details = <String>[
+      if (!a.participates) "Doesn't take part in activities",
       if (a.birthYear != null) 'Born ${a.birthYear}',
       if (a.category != null && a.category!.isNotEmpty) a.category!,
       if (a.siCard != null && a.siCard!.isNotEmpty) 'SI ${a.siCard}',
+      if (a.federationNumber != null) 'FISO ${a.federationNumber}',
+      if (expiry != null)
+        'Medical certificate until '
+            '${expiry.day}/${expiry.month}/${expiry.year}',
     ];
     final balance = a.balance > 0.005
         ? 'To pay ${formatEuro(a.balance)}'
@@ -210,23 +174,18 @@ class _AthleteCard extends StatelessWidget {
           '$balance$pending',
         ].join('\n')),
         isThreeLine: details.isNotEmpty,
-        onTap: onEdit,
-        trailing: (onChildLogin == null && onOtherParent == null)
+        trailing: (onSiCard == null && onChildLogin == null)
             ? null
-            : PopupMenuButton<String>(
-                onSelected: (v) {
-                  if (v == 'child') onChildLogin?.call();
-                  if (v == 'parent') onOtherParent?.call();
-                },
+            : PopupMenuButton<VoidCallback>(
+                onSelected: (action) => action(),
                 itemBuilder: (_) => [
+                  if (onSiCard != null)
+                    PopupMenuItem(
+                        value: onSiCard, child: const Text('Change SI card')),
                   if (onChildLogin != null)
                     PopupMenuItem(
-                        value: 'child',
+                        value: onChildLogin,
                         child: Text('Give ${a.firstName} a login')),
-                  if (onOtherParent != null)
-                    const PopupMenuItem(
-                        value: 'parent',
-                        child: Text('Add another parent')),
                 ],
               ),
       ),

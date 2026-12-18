@@ -7,7 +7,7 @@ import '../ui/helpers.dart';
 import 'home_screen.dart';
 
 /// Lists the clubs the user belongs to. Opens the club directly when there
-/// is only one. Also lets the user join a club or redeem a family link code.
+/// is only one.
 class ClubPickerScreen extends StatefulWidget {
   const ClubPickerScreen({super.key});
 
@@ -38,32 +38,6 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => HomeScreen(membership: m)),
     );
-  }
-
-  Future<void> _joinClub() async {
-    final code = await askText(context,
-        title: 'Join a club', label: 'Invite code', confirm: 'Join');
-    if (code == null || code.isEmpty) return;
-    try {
-      await _repo.joinClub(code);
-      _reload();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
-
-  Future<void> _redeemLink() async {
-    final code = await askText(context,
-        title: 'Family link code',
-        label: 'Code from your parent or family',
-        confirm: 'Link');
-    if (code == null || code.isEmpty) return;
-    try {
-      await _repo.redeemAthleteLinkCode(code);
-      _reload();
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
   }
 
   Future<void> _createClub() async {
@@ -119,8 +93,8 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
                 const Padding(
                   padding: EdgeInsets.only(bottom: 16),
                   child: Text(
-                    'You are not in a club yet. Ask your club admin for an '
-                    'invite code, or ask a parent for a family link code.',
+                    'Your login is not connected to a club yet. Ask your club '
+                    'admin for your personal link and open it.',
                   ),
                 ),
               for (final m in data.clubs)
@@ -134,17 +108,6 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
                   ),
                 ),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.vpn_key),
-                label: const Text('Join a club with an invite code'),
-                onPressed: _joinClub,
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.family_restroom),
-                label: const Text('I have a family link code'),
-                onPressed: _redeemLink,
-              ),
               if (data.isPlatformAdmin) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(

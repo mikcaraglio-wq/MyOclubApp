@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+
+import '../data/models.dart';
+import '../data/repository.dart';
+import '../ui/helpers.dart';
+import 'athlete_form_screen.dart';
+
+/// Admin view of one family: its people, their logins and login links.
+class FamilyDetailScreen extends StatefulWidget {
+  final String clubId;
+  final String familyId;
+  const FamilyDetailScreen(
+      {super.key, required this.clubId, required this.familyId});
+
+  @override
+  State<FamilyDetailScreen> createState() => _FamilyDetailScreenState();
+}
+
+class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
+  final _repo = Repo.instance;
+  late Future<Family> _family;
+
+  @override
+  void initState() {
+    super.initState();
+    _family = _repo.family(widget.familyId);
+  }
+
+  Future<void> _reload() async {
+    final f = _repo.family(widget.familyId);
+    setState(() => _family = f);
+    await f;
+  }
+
+  /// Runs a change, then refreshes; shows the message if it fails.
+  Future<void> _run(Future<void> Function() action) async {
+    try {
+      await action();
+      if (mounted) await _reload();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _rename(Family f) async {
+    final name = await askText(context,
+        title: 'Rename family',
+        label: 'Family name',
+        confirm: 'Save',
+        initial: f.name);
+    if (name == null || name.isEmpty || name == f.name) return;
+    await _run(() => _repo.renameFamily(f.id, name));
+  }
+
+  Future<void> _openForm({Athlete? person, String role = 'child'}) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => AthleteFormScreen(
+        clubId: widget.clubId,
+        familyId: widget.familyId,
+        athlete: person,
+        role: role,
+      ),
+    ));
+    if (saved == true && mounted) await _run(() async {});
+  }
+
+  Future<void> _createLink(Athlete p) => _run(() async {
+        final token = await _repo.createProfileLink(p.id);
+        if (mounted) await showLoginLink(context, p.fullName, token);
+      });
+
+  Future<void> _disconnect(Athlete p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Disconnect the login of ${p.fullName}?'),
+        content: const Text(
+            'That account loses access to this profile and to its children. '
+            'The profile, registrations and balance stay. You can then send '
+            'a new link.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Disconnect')),
+        ],
+      ),
+    );
+    if (ok == true) await _run(() => _repo.disconnectLogin(p.id));
+  }
+
+  Widget _personTile(Athlete p) {
+    final connected = p.login == LoginStatus.connected;
+    final status = switch (p.login) {
+      LoginStatus.connected => 'Login connected',
+      LoginStatus.linkSent => 'Link created, not used yet',
+      LoginStatus.none => 'No login',
+    };
+    return Card(
+      child: ListTile(
+        leading: Icon(p.isChild ? Icons.child_care : Icons.person),
+        title: Text(p.fullName),
+        subtitle: Text([
+          p.isChild ? 'Child' : 'Parent / adult',
+          if (!p.participates) "doesn't take part in activities",
+          status,
+          if (p.participates && (p.sex == null || p.birthYear == null))
+            'sex or birth year missing',
+        ].join(' · ')),
+        onTap: () => _openForm(person: p),
+        trailing: connected
+            ? IconButton(
+                tooltip: 'Disconnect login',
+                icon: const Icon(Icons.link_off),
+                onPressed: () => _disconnect(p),
+              )
+            : IconButton(
+                tooltip: p.login == LoginStatus.linkSent
+                    ? 'Create a new login link'
+                    : 'Create login link',
+                icon: const Icon(Icons.add_link),
+                onPressed: () => _createLink(p),
+              ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Family>(
+      future: _family,
+      builder: (context, snap) {
+        final family = snap.data;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(family?.name ?? 'Family'),
+            actions: [
+              if (family != null)
+                IconButton(
+                  tooltip: 'Rename family',
+                  icon: const Icon(Icons.edit),
+                  onPressed: () => _rename(family),
+                ),
+            ],
+          ),
+          body: snap.hasError
+              ? Center(child: Text(errorText(snap.error!)))
+              : family == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: _reload,
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          const Text(
+                              'Parents can see and register every child in '
+                              'this family once their login is connected.'),
+                          const SizedBox(height: 8),
+                          for (final p in family.people) _personTile(p),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.icon(
+                                icon: const Icon(Icons.person_add),
+                                label: const Text('Add parent'),
+                                onPressed: () => _openForm(role: 'parent'),
+                              ),
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.child_care),
+                                label: const Text('Add child'),
+                                onPressed: () => _openForm(),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+        );
+      },
+    );
+  }
+}

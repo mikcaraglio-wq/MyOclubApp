@@ -34,15 +34,12 @@ class Repo {
   Future<void> createClub(String name, String slug) =>
       _db.rpc('create_club', params: {'p_name': name, 'p_slug': slug});
 
-  Future<void> joinClub(String code) =>
-      _db.rpc('join_club', params: {'p_code': code});
-
   // ---- Athletes ----------------------------------------------------------
 
   Future<List<Athlete>> myAthletes(String clubId) async {
     final rows = await _db
         .from('athlete_access')
-        .select('relation, can_edit, athletes!inner(*)')
+        .select('relation, can_edit, athletes!inner(*, athlete_access(relation))')
         .eq('account_id', _uid)
         .eq('athletes.club_id', clubId);
 
@@ -71,80 +68,102 @@ class Repo {
     return list;
   }
 
-  Future<void> createAthlete({
+  /// Admin only: adds a person to a family, or changes one when [id] is set.
+  Future<void> saveAthlete({
+    String? id,
     required String clubId,
-    required String relation,
+    required String familyId,
+    required String familyRole,
+    required bool participates,
     required String firstName,
     required String lastName,
     int? birthYear,
+    String? sex,
     String? federationNumber,
     String? siCard,
     DateTime? medicalCertExpiry,
     String? category,
-  }) =>
-      _db.rpc('create_athlete', params: {
-        'p_club': clubId,
-        'p_first_name': firstName,
-        'p_last_name': lastName,
-        'p_relation': relation,
-        'p_birth_year': birthYear,
-        'p_federation_number': federationNumber,
-        'p_si_card': siCard,
-        'p_medical_cert_expiry': _date(medicalCertExpiry),
-        'p_category': category,
-      });
-
-  Future<void> updateAthlete(
-    String athleteId, {
-    required String firstName,
-    required String lastName,
-    int? birthYear,
-    String? federationNumber,
-    String? siCard,
-    DateTime? medicalCertExpiry,
-    String? category,
-  }) =>
-      _db.from('athletes').update({
-        'first_name': firstName,
-        'last_name': lastName,
-        'birth_year': birthYear,
-        'federation_number': federationNumber,
-        'si_card': siCard,
-        'medical_cert_expiry': _date(medicalCertExpiry),
-        'category': category,
-      }).eq('id', athleteId);
-
-  /// relation 'self' = code for the athlete's own login (e.g. a child),
-  /// 'guardian' = code for another parent.
-  Future<String> createAthleteLinkCode(String athleteId, String relation) async {
-    final code = await _db.rpc('create_athlete_link_code',
-        params: {'p_athlete': athleteId, 'p_relation': relation});
-    return code as String;
+  }) async {
+    final values = {
+      'family_id': familyId,
+      'family_role': familyRole,
+      'participates': participates,
+      'first_name': firstName,
+      'last_name': lastName,
+      'birth_year': birthYear,
+      'sex': sex,
+      'federation_number': federationNumber,
+      'si_card': siCard,
+      'medical_cert_expiry': _date(medicalCertExpiry),
+      'category': category,
+    };
+    if (id == null) {
+      await _db
+          .from('athletes')
+          .insert({...values, 'club_id': clubId, 'created_by': _uid});
+    } else {
+      await _db.from('athletes').update(values).eq('id', id);
+    }
   }
 
-  Future<void> redeemAthleteLinkCode(String code) =>
-      _db.rpc('redeem_athlete_link_code', params: {'p_code': code});
+  /// The one profile field members may change (own or their children's).
+  Future<void> updateSiCard(String athleteId, String siCard) =>
+      _db.rpc('update_si_card',
+          params: {'p_athlete': athleteId, 'p_si_card': siCard});
 
-  // ---- Admin: invites and members ----------------------------------------
+  // ---- Login links -------------------------------------------------------
 
-  Future<String> createClubInvite(String clubId, {String role = 'member'}) async {
-    final code = await _db.rpc('create_club_invite',
-        params: {'p_club': clubId, 'p_role': role});
-    return code as String;
+  /// Returns the token for a one-time login link (see inviteLink()).
+  Future<String> createProfileLink(String athleteId) async {
+    final token = await _db
+        .rpc('create_profile_link', params: {'p_athlete': athleteId});
+    return token as String;
   }
 
-  Future<List<Invite>> clubInvites(String clubId) async {
+  /// Null when the link is used, expired or replaced. Works before login.
+  Future<ProfileInvite?> previewProfileLink(String token) async {
     final rows = await _db
-        .from('invites')
-        .select()
-        .eq('club_id', clubId)
-        .eq('kind', 'club')
-        .order('created_at', ascending: false);
-    return rows.map(Invite.fromRow).toList();
+        .rpc('preview_profile_link', params: {'p_token': token}) as List;
+    return rows.isEmpty
+        ? null
+        : ProfileInvite.fromRow(token, rows.first as Map<String, dynamic>);
   }
 
-  Future<void> revokeInvite(String inviteId) =>
-      _db.from('invites').update({'revoked': true}).eq('id', inviteId);
+  Future<void> acceptProfileLink(String token) =>
+      _db.rpc('accept_profile_link', params: {'p_token': token});
+
+  Future<void> disconnectLogin(String athleteId) =>
+      _db.rpc('disconnect_profile_login', params: {'p_athlete': athleteId});
+
+  // ---- Admin: families and members ---------------------------------------
+
+  static const _familyColumns = 'id, name, athletes(*, '
+      'athlete_access(relation), invites(revoked, uses, expires_at))';
+
+  Future<List<Family>> families(String clubId) async {
+    final rows = await _db
+        .from('families')
+        .select(_familyColumns)
+        .eq('club_id', clubId)
+        .order('name', ascending: true);
+    return rows.map(Family.fromRow).toList();
+  }
+
+  Future<Family> family(String familyId) async => Family.fromRow(await _db
+      .from('families')
+      .select(_familyColumns)
+      .eq('id', familyId)
+      .single());
+
+  Future<Family> createFamily(String clubId, String name) async =>
+      Family.fromRow(await _db
+          .from('families')
+          .insert({'club_id': clubId, 'name': name})
+          .select('id, name')
+          .single());
+
+  Future<void> renameFamily(String familyId, String name) =>
+      _db.from('families').update({'name': name}).eq('id', familyId);
 
   Future<List<ClubMember>> clubMembers(String clubId) async {
     final rows = await _db

@@ -18,52 +18,64 @@ void showInfo(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
-/// Shows a code big and copyable, e.g. an invite or link code.
-Future<void> showCodeDialog(
-  BuildContext context, {
-  required String title,
-  required String code,
-  required String explanation,
-}) {
+/// The link that opens the app on an invitation. [base] is the address the app
+/// is running at, so links work wherever the app is published.
+String inviteLink(String token, {Uri? base}) => (base ?? Uri.base)
+    .replace(queryParameters: {'invite': token})
+    .removeFragment()
+    .toString();
+
+/// The invitation token in the address the app was opened with, if any.
+String? inviteTokenFrom(Uri uri) {
+  final token = uri.queryParameters['invite']?.trim();
+  return token == null || token.isEmpty ? null : token;
+}
+
+/// Shows a person's login link, ready to copy.
+Future<void> showLoginLink(
+    BuildContext context, String personName, String token) {
+  final link = inviteLink(token);
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      title: Text('Login link for $personName'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(
-            code,
-            style: Theme.of(ctx)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(letterSpacing: 4, fontWeight: FontWeight.bold),
-          ),
+          SelectableText(link),
           const SizedBox(height: 12),
-          Text(explanation),
+          Text('Send this link only to $personName. It works once and is '
+              'valid for 14 days. Any earlier link no longer works.'),
         ],
       ),
       actions: [
         TextButton(
+            onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        FilledButton.icon(
+          icon: const Icon(Icons.copy),
+          label: const Text('Copy link'),
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: code));
+            await Clipboard.setData(ClipboardData(text: link));
             if (ctx.mounted) Navigator.pop(ctx);
+            if (context.mounted) showInfo(context, 'Link copied.');
           },
-          child: const Text('Copy and close'),
         ),
       ],
     ),
   );
 }
 
-/// Asks for a single line of text (e.g. a code). Returns null if cancelled.
+/// Asks for a single line of text. Returns null if cancelled.
 Future<String?> askText(
   BuildContext context, {
   required String title,
   required String label,
   String confirm = 'OK',
+  String initial = '',
+  TextInputType? keyboardType,
 }) {
-  final controller = TextEditingController();
+  final controller = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -71,7 +83,8 @@ Future<String?> askText(
       content: TextField(
         controller: controller,
         autofocus: true,
-        textCapitalization: TextCapitalization.characters,
+        keyboardType: keyboardType,
+        textCapitalization: TextCapitalization.words,
         decoration: InputDecoration(labelText: label),
         onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
       ),

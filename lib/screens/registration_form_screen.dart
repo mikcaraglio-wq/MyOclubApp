@@ -1,0 +1,307 @@
+import 'package:flutter/material.dart';
+
+import '../data/activity_models.dart';
+import '../data/activity_repository.dart';
+import '../data/models.dart';
+import '../ui/helpers.dart';
+
+/// Registers one athlete for one activity (or edits the registration):
+/// category, SI card, notes and the activity's own questions.
+class RegistrationFormScreen extends StatefulWidget {
+  final Activity activity;
+  final Athlete athlete;
+  final List<Question> questions;
+  final Registration? existing;
+
+  const RegistrationFormScreen({
+    super.key,
+    required this.activity,
+    required this.athlete,
+    required this.questions,
+    this.existing,
+  });
+
+  @override
+  State<RegistrationFormScreen> createState() => _RegistrationFormScreenState();
+}
+
+class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _category;
+  late final TextEditingController _siCard;
+  late final TextEditingController _notes;
+  final Map<String, TextEditingController> _textControllers = {};
+  late final Map<String, dynamic> _answers;
+  bool _busy = false;
+
+  /// Null when the activity has no category list (any text is accepted).
+  Future<List<CategoryOption>>? _options;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.existing;
+    final a = widget.athlete;
+    final active = r != null && r.status == 'registered';
+    if (widget.activity.categories.isNotEmpty) _options = _loadOptions(active ? r.category : null);
+    _category = TextEditingController(
+        text: _options != null ? '' : (active ? r.category : null) ?? a.category ?? '');
+    _siCard = TextEditingController(text: (active ? r.siCard : null) ?? a.siCard ?? '');
+    _notes = TextEditingController(text: active ? (r.notes ?? '') : '');
+
+    // Previous answers if any, otherwise the question's default.
+    _answers = {
+      for (final q in widget.questions)
+        q.id: (r != null && r.answers.containsKey(q.id)) ? r.answers[q.id] : q.defaultValue,
+    };
+    for (final q in widget.questions) {
+      if (q.type == 'text' || q.type == 'number') {
+        final v = _answers[q.id];
+        _textControllers[q.id] = TextEditingController(text: v == null ? '' : v.toString());
+      }
+    }
+  }
+
+  /// Keeps the current choice if it is still allowed, otherwise proposes the
+  /// category for the athlete's age.
+  Future<List<CategoryOption>> _loadOptions(String? current) async {
+    final options = await ActivityRepo.instance
+        .allowedCategories(widget.activity.id!, widget.athlete.id);
+    var choice = '';
+    for (final o in options) {
+      if (o.code == current) {
+        choice = o.code;
+        break;
+      }
+      if (o.isDefault) choice = o.code;
+    }
+    if (mounted) setState(() => _category.text = choice);
+    return options;
+  }
+
+  Widget _categoryField() {
+    if (_options == null) {
+      return TextFormField(
+        controller: _category,
+        decoration: const InputDecoration(labelText: 'Category *', hintText: 'e.g. M14'),
+        textCapitalization: TextCapitalization.characters,
+        onChanged: (_) => setState(() {}),
+        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+      );
+    }
+    return FutureBuilder<List<CategoryOption>>(
+      future: _options,
+      builder: (context, snap) {
+        if (snap.hasError) return Text(errorText(snap.error!));
+        if (!snap.hasData) return const LinearProgressIndicator();
+        final ath = widget.athlete;
+        final incomplete = ath.sex == null || ath.birthYear == null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (incomplete)
+              Text(
+                'Sex or birth year is missing in the profile of ${ath.firstName}, '
+                'so the age categories are not available. Ask your club admin to add it.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              )
+            else if (snap.data!.isEmpty)
+              Text('This race has no category for ${ath.firstName}.'),
+            if (snap.data!.isNotEmpty)
+              DropdownButtonFormField<String>(
+                initialValue: _category.text.isEmpty ? null : _category.text,
+                decoration: const InputDecoration(labelText: 'Category *'),
+                items: [
+                  for (final o in snap.data!)
+                    DropdownMenuItem(
+                        value: o.code,
+                        child: Text(o.isDefault ? '${o.code} (age category)' : o.code)),
+                ],
+                onChanged: (v) => setState(() => _category.text = v ?? ''),
+                validator: (v) => v == null ? 'Required' : null,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _category.dispose();
+    _siCard.dispose();
+    _notes.dispose();
+    for (final c in _textControllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    if (_opt(_category) == null) {
+      showInfo(context, 'Choose a category first.');
+      return;
+    }
+
+    // Required questions that are visible must have an answer.
+    for (final q in widget.questions) {
+      if (!q.isRequired || !q.isVisible(_answers)) continue;
+      final v = _answers[q.id];
+      final empty = v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty);
+      if (empty) {
+        showInfo(context, 'Please answer: ${q.label}');
+        return;
+      }
+    }
+
+    // Send only the answers of visible questions.
+    final answers = <String, dynamic>{
+      for (final q in widget.questions)
+        if (q.isVisible(_answers)) q.id: _answers[q.id],
+    };
+
+    setState(() => _busy = true);
+    try {
+      await ActivityRepo.instance.register(
+        activityId: widget.activity.id!,
+        athleteId: widget.athlete.id,
+        category: _opt(_category)?.toUpperCase(),
+        siCard: _opt(_siCard),
+        notes: _opt(_notes),
+        answers: answers,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _questionField(Question q) {
+    final label = q.isRequired ? '${q.label} *' : q.label;
+    switch (q.type) {
+      case 'yes_no':
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label),
+              const SizedBox(height: 4),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('Yes')),
+                  ButtonSegment(value: false, label: Text('No')),
+                ],
+                selected: _answers[q.id] is bool ? {_answers[q.id] as bool} : <bool>{},
+                emptySelectionAllowed: true,
+                onSelectionChanged: (s) =>
+                    setState(() => _answers[q.id] = s.isEmpty ? null : s.first),
+              ),
+            ],
+          ),
+        );
+      case 'single':
+        final current = _answers[q.id];
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: DropdownButtonFormField<String>(
+            initialValue: q.options.contains(current) ? current as String : null,
+            decoration: InputDecoration(labelText: label),
+            items: [
+              for (final o in q.options) DropdownMenuItem(value: o, child: Text(o)),
+            ],
+            onChanged: (v) => setState(() => _answers[q.id] = v),
+          ),
+        );
+      case 'multi':
+        final selected = ((_answers[q.id] as List?) ?? const []).map((e) => e.toString()).toSet();
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final o in q.options)
+                    FilterChip(
+                      label: Text(o),
+                      selected: selected.contains(o),
+                      onSelected: (on) => setState(() {
+                        final next = {...selected};
+                        on ? next.add(o) : next.remove(o);
+                        _answers[q.id] = q.options.where(next.contains).toList();
+                      }),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      case 'number':
+        return TextFormField(
+          controller: _textControllers[q.id],
+          decoration: InputDecoration(labelText: label),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (v) => _answers[q.id] = num.tryParse(v.replaceAll(',', '.')),
+        );
+      default: // text
+        return TextFormField(
+          controller: _textControllers[q.id],
+          decoration: InputDecoration(labelText: label),
+          maxLines: null,
+          onChanged: (v) => _answers[q.id] = v,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.activity;
+    final fee = a.feeFor(_category.text.trim().toUpperCase());
+    final visible = widget.questions.where((q) => q.isVisible(_answers)).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.athlete.fullName)),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(a.title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            _categoryField(),
+            TextFormField(
+              controller: _siCard,
+              decoration: const InputDecoration(labelText: 'SI card'),
+              keyboardType: TextInputType.number,
+            ),
+            for (final q in visible) _questionField(q),
+            TextFormField(
+              controller: _notes,
+              decoration: const InputDecoration(labelText: 'Notes'),
+              maxLines: null,
+            ),
+            if (a.paymentMode != 'none' && fee != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text('Expected cost: ${formatEuro(fee)} '
+                    '(${a.paymentMode == 'advance' ? 'to pay in advance' : 'to pay after the activity'})'),
+              ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: Text(widget.existing?.status == 'registered' ? 'Save changes' : 'Register'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

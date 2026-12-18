@@ -1,0 +1,151 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+
+import '../data/activity_models.dart';
+import '../data/activity_repository.dart';
+import '../data/fiso_calendar.dart';
+import '../ui/dates.dart';
+import '../ui/helpers.dart';
+
+/// Admin: creates draft activities from the FISO calendar file. Only foot
+/// orienteering races of level 3 (national) and above are listed.
+class FisoImportScreen extends StatefulWidget {
+  final String clubId;
+  const FisoImportScreen({super.key, required this.clubId});
+
+  @override
+  State<FisoImportScreen> createState() => _FisoImportScreenState();
+}
+
+class _FisoImportScreenState extends State<FisoImportScreen> {
+  static const _minLevel = 3;
+
+  final _repo = ActivityRepo.instance;
+  List<FisoRace>? _races;
+  Map<String, DateTime> _imported = {};
+  final Set<String> _selected = {};
+  bool _busy = false;
+
+  Future<void> _pickFile() async {
+    final file = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'CSV', extensions: ['csv'], mimeTypes: ['text/csv']),
+    ]);
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      final races = parseFisoCalendar(decodeFisoFile(await file.readAsBytes()))
+          .where((r) => r.discipline == 'CO' && (r.level ?? 0) >= _minLevel)
+          .toList();
+      final imported = await _repo.importedRaces(widget.clubId);
+      if (!mounted) return;
+      final today = DateUtils.dateOnly(DateTime.now());
+      setState(() {
+        _races = races;
+        _imported = imported;
+        _selected
+          ..clear()
+          ..addAll([
+            for (final r in races)
+              if (r.canImport &&
+                  !imported.containsKey(r.ref) &&
+                  !r.date.isBefore(today))
+                r.ref!
+          ]);
+      });
+    } on FormatException catch (e) {
+      if (mounted) showInfo(context, e.message);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _import() async {
+    setState(() => _busy = true);
+    try {
+      final now = DateTime.now();
+      await _repo.importRaces([
+        for (final r in _races!)
+          if (_selected.contains(r.ref)) r.toDraft(widget.clubId, created: now)
+      ]);
+      if (!mounted) return;
+      showInfo(context, '${_selected.length} drafts created.');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _tile(FisoRace r) {
+    final existing = _imported[r.ref];
+    final String? note;
+    if (!r.canImport) {
+      note = 'Cancelled, already held or not confirmed by FISO';
+    } else if (existing == null) {
+      note = null;
+    } else if (DateUtils.isSameDay(existing, r.date)) {
+      note = 'Already imported';
+    } else {
+      note = 'Already imported, but with the date ${fmtDate(existing)}. '
+          'Change it in the activity.';
+    }
+    final race = [
+      raceKinds[r.kind]!,
+      raceFormats[r.format] ?? 'format not recognised: set it in the draft',
+    ].join(' · ');
+
+    return CheckboxListTile(
+      value: _selected.contains(r.ref),
+      onChanged: note != null || _busy
+          ? null
+          : (on) => setState(
+              () => on == true ? _selected.add(r.ref!) : _selected.remove(r.ref)),
+      title: Text(r.name),
+      subtitle: Text([
+        '${fmtDate(r.date)} · ${r.location}',
+        race,
+        if (note != null) note,
+      ].join('\n')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final races = _races;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Import FISO calendar')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SelectableText(
+            '1. Open https://www.fiso.it/gare\n'
+            '2. Filter: C-O, 3° and 4° livello, and the year; tap Applica\n'
+            '3. Tap "Scarica in formato csv"\n'
+            '4. Choose the downloaded file here',
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Choose file'),
+            onPressed: _busy ? null : _pickFile,
+          ),
+          if (_busy) const LinearProgressIndicator(),
+          if (races != null) ...[
+            const SizedBox(height: 12),
+            if (races.isEmpty)
+              const Text('The file has no C-O races of level 3 or above.'),
+            for (final r in races) _tile(r),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy || _selected.isEmpty ? null : _import,
+              child: Text('Create ${_selected.length} drafts'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

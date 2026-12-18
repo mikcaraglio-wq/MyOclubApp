@@ -4,19 +4,21 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../ui/helpers.dart';
 
-/// Create a new athlete (when [athlete] is null) or edit an existing one.
+/// Admin only: add a person to a family (when [athlete] is null) or edit one.
 class AthleteFormScreen extends StatefulWidget {
   final String clubId;
+  final String familyId;
   final Athlete? athlete;
 
-  /// Only used when creating: 'self' or 'guardian'.
-  final String relation;
+  /// Only used when creating: 'parent' or 'child'.
+  final String role;
 
   const AthleteFormScreen({
     super.key,
     required this.clubId,
+    required this.familyId,
     this.athlete,
-    this.relation = 'guardian',
+    this.role = 'child',
   });
 
   @override
@@ -32,6 +34,11 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   late final TextEditingController _siCard;
   late final TextEditingController _category;
   DateTime? _medicalExpiry;
+  late String _role;
+  String? _sex;
+  late String _familyId;
+  late bool _participates;
+  late final Future<List<Family>> _families;
   bool _busy = false;
 
   bool get _isNew => widget.athlete == null;
@@ -47,6 +54,11 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     _siCard = TextEditingController(text: a?.siCard ?? '');
     _category = TextEditingController(text: a?.category ?? '');
     _medicalExpiry = a?.medicalCertExpiry;
+    _role = a?.familyRole ?? widget.role;
+    _sex = a?.sex;
+    _familyId = a?.familyId ?? widget.familyId;
+    _participates = a?.participates ?? true;
+    _families = Repo.instance.families(widget.clubId);
   }
 
   String? _opt(TextEditingController c) =>
@@ -69,30 +81,21 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     final repo = Repo.instance;
     final birthYear = int.tryParse(_birthYear.text.trim());
     try {
-      if (_isNew) {
-        await repo.createAthlete(
-          clubId: widget.clubId,
-          relation: widget.relation,
-          firstName: _first.text.trim(),
-          lastName: _last.text.trim(),
-          birthYear: birthYear,
-          federationNumber: _opt(_federation),
-          siCard: _opt(_siCard),
-          medicalCertExpiry: _medicalExpiry,
-          category: _opt(_category),
-        );
-      } else {
-        await repo.updateAthlete(
-          widget.athlete!.id,
-          firstName: _first.text.trim(),
-          lastName: _last.text.trim(),
-          birthYear: birthYear,
-          federationNumber: _opt(_federation),
-          siCard: _opt(_siCard),
-          medicalCertExpiry: _medicalExpiry,
-          category: _opt(_category),
-        );
-      }
+      await repo.saveAthlete(
+        id: widget.athlete?.id,
+        clubId: widget.clubId,
+        familyId: _familyId,
+        familyRole: _role,
+        participates: _participates,
+        firstName: _first.text.trim(),
+        lastName: _last.text.trim(),
+        birthYear: birthYear,
+        sex: _sex,
+        federationNumber: _opt(_federation),
+        siCard: _opt(_siCard),
+        medicalCertExpiry: _medicalExpiry,
+        category: _opt(_category),
+      );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -116,7 +119,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew
-            ? (widget.relation == 'self' ? 'My profile' : 'Add child')
+            ? (widget.role == 'parent' ? 'Add parent' : 'Add child')
             : widget.athlete!.fullName),
       ),
       body: Form(
@@ -124,6 +127,47 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'parent', label: Text('Parent / adult')),
+                ButtonSegment(value: 'child', label: Text('Child')),
+              ],
+              selected: {_role},
+              onSelectionChanged: (s) => setState(() => _role = s.first),
+            ),
+            const SizedBox(height: 8),
+            FutureBuilder<List<Family>>(
+              future: _families,
+              builder: (context, snap) {
+                if (snap.hasError) return Text(errorText(snap.error!));
+                if (!snap.hasData) return const LinearProgressIndicator();
+                return DropdownButtonFormField<String>(
+                  initialValue: _familyId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Family'),
+                  items: [
+                    for (final f in snap.data!)
+                      DropdownMenuItem(
+                        value: f.id,
+                        child: Text(
+                          f.people.isEmpty
+                              ? f.name
+                              : '${f.name} '
+                                  '(${f.people.map((p) => p.firstName).join(', ')})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _familyId = v!),
+                );
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Takes part in activities'),
+              value: _participates,
+              onChanged: (v) => setState(() => _participates = v),
+            ),
             TextFormField(
               controller: _first,
               decoration: const InputDecoration(labelText: 'First name'),
@@ -136,12 +180,25 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               textCapitalization: TextCapitalization.words,
               validator: requiredField,
             ),
+            DropdownButtonFormField<String>(
+              initialValue: _sex,
+              decoration: const InputDecoration(
+                  labelText: 'Sex', helperText: 'Decides the race categories'),
+              items: const [
+                DropdownMenuItem(value: 'M', child: Text('M')),
+                DropdownMenuItem(value: 'W', child: Text('W')),
+              ],
+              onChanged: (v) => setState(() => _sex = v),
+              validator: (v) => v == null && _participates ? 'Required' : null,
+            ),
             TextFormField(
               controller: _birthYear,
               decoration: const InputDecoration(labelText: 'Birth year'),
               keyboardType: TextInputType.number,
               validator: (v) {
-                final y = int.tryParse((v ?? '').trim());
+                final t = (v ?? '').trim();
+                if (t.isEmpty && !_participates) return null;
+                final y = int.tryParse(t);
                 if (y == null) return 'Required';
                 if (y < 1900 || y > DateTime.now().year) return 'Check the year';
                 return null;
@@ -160,7 +217,10 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
             TextFormField(
               controller: _category,
               decoration: const InputDecoration(
-                  labelText: 'Category', hintText: 'e.g. M14, W21'),
+                  labelText: 'Usual category',
+                  hintText: 'e.g. M14, W21',
+                  helperText:
+                      'Only used for activities without a category list'),
               textCapitalization: TextCapitalization.characters,
             ),
             const SizedBox(height: 8),
