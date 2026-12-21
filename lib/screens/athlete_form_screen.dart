@@ -104,6 +104,24 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    final a = widget.athlete!;
+    final ok = await confirmDelete(context,
+        title: 'Delete ${a.fullName}?',
+        message: 'The profile and all their registrations are deleted. A connected '
+            'login loses access. This cannot be undone.');
+    if (!ok) return;
+    setState(() => _busy = true);
+    try {
+      await Repo.instance.deletePerson(a.id);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final expiry = _medicalExpiry;
@@ -121,6 +139,14 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
         title: Text(_isNew
             ? (widget.role == 'parent' ? 'Add parent' : 'Add child')
             : widget.athlete!.fullName),
+        actions: [
+          if (!_isNew)
+            IconButton(
+              tooltip: 'Delete person',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _busy ? null : _delete,
+            ),
+        ],
       ),
       body: Form(
         key: _form,

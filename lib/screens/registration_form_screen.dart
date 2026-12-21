@@ -6,15 +6,19 @@ import '../data/models.dart';
 import '../ui/helpers.dart';
 
 /// Registers one athlete for one activity (or edits the registration):
-/// category, SI card, notes and the activity's own questions.
+/// category, SI card, the two notes and the activity's own questions.
 class RegistrationFormScreen extends StatefulWidget {
   final Activity activity;
   final Athlete athlete;
   final List<Question> questions;
   final Registration? existing;
 
+  /// Used in the label of the Direttivo-only note.
+  final String clubName;
+
   const RegistrationFormScreen({
     super.key,
+    required this.clubName,
     required this.activity,
     required this.athlete,
     required this.questions,
@@ -30,6 +34,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   late final TextEditingController _category;
   late final TextEditingController _siCard;
   late final TextEditingController _notes;
+  late final TextEditingController _adminNote;
   final Map<String, TextEditingController> _textControllers = {};
   late final Map<String, dynamic> _answers;
   bool _busy = false;
@@ -48,6 +53,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         text: _options != null ? '' : (active ? r.category : null) ?? a.category ?? '');
     _siCard = TextEditingController(text: (active ? r.siCard : null) ?? a.siCard ?? '');
     _notes = TextEditingController(text: active ? (r.notes ?? '') : '');
+    _adminNote = TextEditingController(text: active ? (r.adminNote ?? '') : '');
 
     // Previous answers if any, otherwise the question's default.
     _answers = {
@@ -106,7 +112,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               )
             else if (snap.data!.isEmpty)
-              Text('This race has no category for ${ath.firstName}.'),
+              Text('This activity has no category for ${ath.firstName}.'),
             if (snap.data!.isNotEmpty)
               DropdownButtonFormField<String>(
                 initialValue: _category.text.isEmpty ? null : _category.text,
@@ -115,7 +121,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                   for (final o in snap.data!)
                     DropdownMenuItem(
                         value: o.code,
-                        child: Text(o.isDefault ? '${o.code} (age category)' : o.code)),
+                        child: Text(o.isDefault
+                            ? '${categoryLabel(o.code)} (age category)'
+                            : categoryLabel(o.code))),
                 ],
                 onChanged: (v) => setState(() => _category.text = v ?? ''),
                 validator: (v) => v == null ? 'Required' : null,
@@ -131,6 +139,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     _category.dispose();
     _siCard.dispose();
     _notes.dispose();
+    _adminNote.dispose();
     for (final c in _textControllers.values) {
       c.dispose();
     }
@@ -171,6 +180,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         category: _opt(_category)?.toUpperCase(),
         siCard: _opt(_siCard),
         notes: _opt(_notes),
+        adminNote: _opt(_adminNote),
         answers: answers,
       );
       if (mounted) Navigator.pop(context, true);
@@ -264,7 +274,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   @override
   Widget build(BuildContext context) {
     final a = widget.activity;
-    final fee = a.feeFor(_category.text.trim().toUpperCase());
     final visible = widget.questions.where((q) => q.isVisible(_answers)).toList();
 
     return Scaffold(
@@ -285,15 +294,20 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             for (final q in visible) _questionField(q),
             TextFormField(
               controller: _notes,
-              decoration: const InputDecoration(labelText: 'Notes'),
+              decoration: const InputDecoration(
+                labelText: 'Note',
+                helperText: "Visible to everyone under \"Who's coming\"",
+              ),
               maxLines: null,
             ),
-            if (a.paymentMode != 'none' && fee != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text('Expected cost: ${formatEuro(fee)} '
-                    '(${a.paymentMode == 'advance' ? 'to pay in advance' : 'to pay after the activity'})'),
+            TextFormField(
+              controller: _adminNote,
+              decoration: InputDecoration(
+                labelText: 'Note for the ${widget.clubName} Direttivo only',
+                helperText: 'Only the club admins can read it',
               ),
+              maxLines: null,
+            ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _submit,

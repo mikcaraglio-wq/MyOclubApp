@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../data/budget_models.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../ui/dates.dart';
 import '../ui/helpers.dart';
 
 /// The people this account manages (itself and/or children), with their club
@@ -27,8 +29,37 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   Future<void> _reload() async {
     final f = _repo.myAthletes(widget.clubId);
-    setState(() => _athletes = f);
+    setState(() {
+      _athletes = f;
+    });
     await f;
+  }
+
+  /// "I've paid": one pending payment per person, for an admin to approve.
+  Future<void> _reportPayment(List<Athlete> athletes) async {
+    final owing = athletes.where((a) => a.balance - (-a.pending) > 0.005).toList();
+    final result = await showDialog<(Map<String, double>, String?)>(
+      context: context,
+      builder: (_) => _PaymentDialog(athletes: owing.isEmpty ? athletes : owing),
+    );
+    if (result == null) return;
+    try {
+      await _repo.reportPayment(widget.clubId, result.$1, result.$2);
+      if (mounted) {
+        showInfo(context, 'Thank you! The club will confirm your payment.');
+        await _reload();
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _history(Athlete a) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _HistorySheet(athlete: a),
+    );
   }
 
   Future<void> _changeSiCard(Athlete a) async {
@@ -79,10 +110,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   'Ask your club admin for your personal link.',
                 )
               else
-                _BalanceCard(total: total, count: athletes.length),
+                _BalanceCard(
+                  total: total,
+                  pending: athletes.fold<double>(0, (s, a) => s + a.pending),
+                  count: athletes.length,
+                  onPaid: () => _reportPayment(athletes),
+                ),
               for (final a in athletes)
                 _AthleteCard(
                   athlete: a,
+                  onTap: () => _history(a),
                   onSiCard: a.canEdit && a.participates
                       ? () => _changeSiCard(a)
                       : null,
@@ -108,8 +145,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
 class _BalanceCard extends StatelessWidget {
   final double total;
+  final double pending;
   final int count;
-  const _BalanceCard({required this.total, required this.count});
+  final VoidCallback onPaid;
+  const _BalanceCard(
+      {required this.total, required this.pending, required this.count, required this.onPaid});
 
   @override
   Widget build(BuildContext context) {
@@ -118,14 +158,180 @@ class _BalanceCard extends StatelessWidget {
     final credit = total < -0.005;
     return Card(
       color: owes ? scheme.errorContainer : scheme.secondaryContainer,
-      child: ListTile(
-        leading: const Icon(Icons.account_balance_wallet),
-        title: Text(count > 1 ? 'Family balance' : 'Balance'),
-        subtitle: Text(owes
-            ? 'To pay: ${formatEuro(total)}'
-            : credit
-                ? 'Credit: ${formatEuro(total)}'
-                : 'All settled'),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ListTile(
+            leading: const Icon(Icons.account_balance_wallet),
+            title: Text(count > 1 ? 'Family balance' : 'Balance'),
+            subtitle: Text([
+              owes
+                  ? 'To pay: ${formatEuro(total)}'
+                  : credit
+                      ? 'Credit: ${formatEuro(total)}'
+                      : 'All settled',
+              if (pending.abs() > 0.005)
+                'Payments waiting for the club to confirm: ${formatEuro(pending)}',
+              if (owes || credit)
+                'You can pay now, or leave it on your balance for the next activities.',
+            ].join('\n')),
+          ),
+          if (owes)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.payments_outlined),
+                label: const Text("I've paid"),
+                onPressed: onPaid,
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Amount per person (prefilled with what they owe) and a note.
+class _PaymentDialog extends StatefulWidget {
+  final List<Athlete> athletes;
+  const _PaymentDialog({required this.athletes});
+
+  @override
+  State<_PaymentDialog> createState() => _PaymentDialogState();
+}
+
+class _PaymentDialogState extends State<_PaymentDialog> {
+  late final Map<String, TextEditingController> _amounts = {
+    for (final a in widget.athletes)
+      a.id: TextEditingController(
+          text: (a.balance + a.pending) > 0.005
+              ? (a.balance + a.pending).toStringAsFixed(2)
+              : ''),
+  };
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    for (final c in _amounts.values) {
+      c.dispose();
+    }
+    _note.dispose();
+    super.dispose();
+  }
+
+  double? _parse(String s) {
+    final t = s.trim().replaceAll(',', '.');
+    return t.isEmpty ? 0 : double.tryParse(t);
+  }
+
+  void _send() {
+    final out = <String, double>{};
+    for (final e in _amounts.entries) {
+      final v = _parse(e.value.text);
+      if (v == null || v < 0) {
+        showInfo(context, 'Enter the amounts as numbers, e.g. 25.50');
+        return;
+      }
+      if (v > 0) out[e.key] = v;
+    }
+    if (out.isEmpty) {
+      showInfo(context, 'Enter how much you paid.');
+      return;
+    }
+    Navigator.pop(context, (out, _note.text.trim().isEmpty ? null : _note.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text("I've paid"),
+      content: SizedBox(
+        width: 360,
+        child: ListView(shrinkWrap: true, children: [
+          const Text('How much did you pay for each person? The club checks and '
+              'confirms it.'),
+          for (final a in widget.athletes)
+            TextField(
+              controller: _amounts[a.id],
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: '${a.fullName} (€)'),
+            ),
+          TextField(
+            controller: _note,
+            decoration: const InputDecoration(
+                labelText: 'Note', hintText: 'e.g. bank transfer on 12/03, Satispay'),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _send, child: const Text('Send')),
+      ],
+    );
+  }
+}
+
+/// Everything in a person's balance, newest first.
+class _HistorySheet extends StatelessWidget {
+  final Athlete athlete;
+  const _HistorySheet({required this.athlete});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.7,
+        child: FutureBuilder<List<LedgerEntry>>(
+          future: Repo.instance.ledger([athlete.id]),
+          builder: (context, snap) {
+            if (snap.hasError) return Center(child: Text(errorText(snap.error!)));
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            final list = snap.data!;
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Text('Balance of ${athlete.fullName}',
+                  style: Theme.of(context).textTheme.titleMedium),
+              if (list.isEmpty)
+                const Padding(padding: EdgeInsets.only(top: 8), child: Text('Nothing yet.')),
+              for (final e in list) _EntryTile(entry: e),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _EntryTile extends StatelessWidget {
+  final LedgerEntry entry;
+  const _EntryTile({required this.entry});
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    final owes = e.amount > 0;
+    final details = BudgetDetails.fromJson(e.details).describe(formatEuro);
+    final status = switch (e.status) {
+      'pending' => ' · waiting for the club to confirm',
+      'rejected' => ' · not accepted by the club',
+      _ => '',
+    };
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text([ledgerKinds[e.kind] ?? e.kind, if (e.description != null) e.description!]
+          .join(' · ')),
+      subtitle: Text([
+        '${fmtDate(e.createdAt)}$status',
+        if (details.isNotEmpty) details.join(' · '),
+      ].join('\n')),
+      trailing: Text(
+        '${owes ? '' : '− '}${formatEuro(e.amount)}',
+        style: TextStyle(
+          fontWeight: FontWeight.w600,
+          color: e.status == 'rejected'
+              ? Colors.grey
+              : (owes ? Theme.of(context).colorScheme.error : Colors.green.shade700),
+          decoration: e.status == 'rejected' ? TextDecoration.lineThrough : null,
+        ),
       ),
     );
   }
@@ -135,9 +341,11 @@ class _AthleteCard extends StatelessWidget {
   final Athlete athlete;
   final VoidCallback? onSiCard;
   final VoidCallback? onChildLogin;
+  final VoidCallback? onTap;
 
   const _AthleteCard({
     required this.athlete,
+    this.onTap,
     this.onSiCard,
     this.onChildLogin,
   });
@@ -174,6 +382,7 @@ class _AthleteCard extends StatelessWidget {
           '$balance$pending',
         ].join('\n')),
         isThreeLine: details.isNotEmpty,
+        onTap: onTap,
         trailing: (onSiCard == null && onChildLogin == null)
             ? null
             : PopupMenuButton<VoidCallback>(

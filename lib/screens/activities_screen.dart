@@ -3,11 +3,38 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
+import '../data/trip_models.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import 'activity_detail_screen.dart';
 import 'activity_editor_screen.dart';
 import 'fiso_import_screen.dart';
+import 'trip_detail_screen.dart';
+import 'trip_editor_screen.dart';
+
+/// What the list shows: a single activity or a trip with its races.
+class _Item {
+  final Activity? activity;
+  final Trip? trip;
+  _Item.activity(Activity a)
+      : activity = a,
+        trip = null;
+  _Item.trip(Trip t)
+      : trip = t,
+        activity = null;
+
+  /// Trips without races yet (drafts) come first.
+  DateTime get start => activity?.startsAt ?? trip!.firstDay ?? DateTime(2000);
+  DateTime get end =>
+      activity != null ? (activity!.endsAt ?? activity!.startsAt) : (trip!.lastDay ?? DateTime(9999));
+}
+
+class _ListData {
+  final List<_Item> items;
+  final Map<String, int> counts;
+  final Map<String, int> tripCounts;
+  _ListData(this.items, this.counts, this.tripCounts);
+}
 
 /// Upcoming (and last month's) activities of the club.
 class ActivitiesScreen extends StatefulWidget {
@@ -20,7 +47,7 @@ class ActivitiesScreen extends StatefulWidget {
 
 class _ActivitiesScreenState extends State<ActivitiesScreen> {
   final _repo = ActivityRepo.instance;
-  late Future<(List<Activity>, Map<String, int>)> _data;
+  late Future<_ListData> _data;
 
   String get _clubId => widget.membership.clubId;
 
@@ -30,15 +57,25 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     _data = _load();
   }
 
-  Future<(List<Activity>, Map<String, int>)> _load() async {
+  Future<_ListData> _load() async {
     final list = await _repo.activities(_clubId);
+    final trips = await _repo.trips(_clubId);
     final counts = await _repo.counts(_clubId);
-    return (list, counts);
+    final tripCounts = await _repo.tripCounts(_clubId);
+    final from = DateTime.now().subtract(const Duration(days: 30));
+    final items = [
+      // Races of a trip are shown inside the trip.
+      for (final a in list)
+        if (a.tripId == null) _Item.activity(a),
+      for (final t in trips)
+        if (t.lastDay == null || t.lastDay!.isAfter(from)) _Item.trip(t),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    return _ListData(items, counts, tripCounts);
   }
 
   Future<void> _reload() async {
     final f = _load();
-    setState(() => _data = f);
+    setState(() { _data = f; });
     await f;
   }
 
@@ -50,9 +87,38 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
     _reload();
   }
 
+  Future<void> _openTrip(Trip t) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => TripDetailScreen(membership: widget.membership, tripId: t.id!),
+    ));
+    _reload();
+  }
+
   Future<void> _create() async {
+    final kind = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.event),
+            title: const Text('Activity'),
+            subtitle: const Text('A competition, training, camp, event…'),
+            onTap: () => Navigator.pop(ctx, 'activity'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.luggage),
+            title: const Text('Trip'),
+            subtitle: const Text('Several races on one journey, e.g. Coppa Italia 1+2'),
+            onTap: () => Navigator.pop(ctx, 'trip'),
+          ),
+        ]),
+      ),
+    );
+    if (kind == null || !mounted) return;
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => ActivityEditorScreen(clubId: _clubId),
+      builder: (_) => kind == 'trip'
+          ? TripEditorScreen(clubId: _clubId)
+          : ActivityEditorScreen(clubId: _clubId),
     ));
     if (saved == true) _reload();
   }
@@ -74,20 +140,26 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
               onPressed: _create,
             )
           : null,
-      body: FutureBuilder<(List<Activity>, Map<String, int>)>(
+      body: FutureBuilder<_ListData>(
         future: _data,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text(errorText(snap.error!)));
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final (list, counts) = snap.data!;
+          final d = snap.data!;
           final today = DateTime.now();
-          final upcoming = list
-              .where((a) => !(a.endsAt ?? a.startsAt)
-                  .isBefore(DateTime(today.year, today.month, today.day)))
+          final upcoming = d.items
+              .where((i) => !i.end.isBefore(DateTime(today.year, today.month, today.day)))
               .toList();
-          final past = list.where((a) => !upcoming.contains(a)).toList().reversed;
+          final past = d.items.where((i) => !upcoming.contains(i)).toList().reversed;
+          Widget card(_Item i) => i.trip != null
+              ? _TripCard(
+                  trip: i.trip!, count: d.tripCounts[i.trip!.id] ?? 0, onTap: () => _openTrip(i.trip!))
+              : _ActivityCard(
+                  activity: i.activity!,
+                  count: d.counts[i.activity!.id] ?? 0,
+                  onTap: () => _open(i.activity!));
 
           return RefreshIndicator(
             onRefresh: _reload,
@@ -108,14 +180,11 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                     padding: EdgeInsets.all(16),
                     child: Text('No upcoming activities.'),
                   ),
-                for (final a in upcoming)
-                  _ActivityCard(activity: a, count: counts[a.id] ?? 0, onTap: () => _open(a)),
+                for (final i in upcoming) card(i),
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text('Recent', style: Theme.of(context).textTheme.titleSmall),
-                  for (final a in past)
-                    _ActivityCard(
-                        activity: a, count: counts[a.id] ?? 0, onTap: () => _open(a)),
+                  for (final i in past) card(i),
                 ],
               ],
             ),
@@ -157,12 +226,60 @@ class _ActivityCard extends StatelessWidget {
           child: Icon(switch (a.type) {
             'competition' => Icons.emoji_events,
             'training' => Icons.directions_run,
-            'camp' => Icons.cabin,
+            'camp' => Icons.park,
             'event' => Icons.celebration,
             _ => Icons.event,
           }),
         ),
         title: Text(a.title),
+        subtitle: Text(lines.join('\n')),
+        isThreeLine: true,
+        trailing: chip == null ? const Icon(Icons.chevron_right) : Chip(label: Text(chip)),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _TripCard extends StatelessWidget {
+  final Trip trip;
+  final int count;
+  final VoidCallback onTap;
+  const _TripCard({required this.trip, required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = trip;
+    final scheme = Theme.of(context).colorScheme;
+    final first = t.firstDay;
+    final last = t.lastDay;
+    final dates = first == null
+        ? 'No races yet'
+        : (last == null || fmtDate(first) == fmtDate(last)
+            ? fmtDate(first)
+            : '${fmtDate(first)} – ${fmtDate(last)}');
+    final lines = <String>[
+      [dates, if (t.location != null && t.location!.isNotEmpty) t.location!].join(' · '),
+      if (t.races.isNotEmpty) t.races.map((r) => r.title).join(' · '),
+      if (t.status == 'open' && t.closes != null) 'Registration closes ${fmtDateTime(t.closes!)}',
+      '$count registered',
+    ];
+    final chip = switch (t.status) {
+      'draft' => 'Draft',
+      'closed' => 'Closed',
+      'completed' => 'Completed',
+      _ => t.registrationOpenNow ? null : 'Not open',
+    };
+    return Card(
+      child: ListTile(
+        // Same icon as a competition when the trip has only competitions.
+        leading: CircleAvatar(
+          backgroundColor: scheme.tertiaryContainer,
+          child: Icon(t.races.isNotEmpty && t.races.every((r) => r.type == 'competition')
+              ? Icons.emoji_events
+              : Icons.luggage),
+        ),
+        title: Text(t.title),
         subtitle: Text(lines.join('\n')),
         isThreeLine: true,
         trailing: chip == null ? const Icon(Icons.chevron_right) : Chip(label: Text(chip)),

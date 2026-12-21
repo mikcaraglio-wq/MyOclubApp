@@ -28,7 +28,7 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
 
   Future<void> _reload() async {
     final f = ActivityRepo.instance.allRegistrations(widget.activity.id!);
-    setState(() => _data = f);
+    setState(() { _data = f; });
     await f;
   }
 
@@ -71,7 +71,7 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
           final lateCount = cancelled.where((r) => r.status == 'cancelled_late').length;
           final byCategory = <String, int>{};
           for (final r in active) {
-            final c = r.category ?? '?';
+            final c = r.category == null ? '?' : categoryLabel(r.category!);
             byCategory[c] = (byCategory[c] ?? 0) + 1;
           }
           final tally = _tally(active);
@@ -124,13 +124,13 @@ class _RegistrationCard extends StatelessWidget {
     final r = registration;
     final lines = <String>[
       [
-        if (r.category != null) r.category!,
+        if (r.category != null) categoryLabel(r.category!),
         if (r.siCard != null) 'SI ${r.siCard}',
-        if (r.expectedAmount != null) formatEuro(r.expectedAmount!),
       ].join(' · '),
       for (final q in questions)
         if (r.answers.containsKey(q.id)) '${q.label}: ${answerText(q, r.answers[q.id])}',
-      if (r.notes != null && r.notes!.isNotEmpty) 'Notes: ${r.notes}',
+      if (r.notes != null && r.notes!.isNotEmpty) 'Note: ${r.notes}',
+      if (r.adminNote != null && r.adminNote!.isNotEmpty) 'Direttivo note: ${r.adminNote}',
       if (!r.isActive)
         '${registrationStatuses[r.status]}'
             '${r.cancelledAt != null ? ' on ${fmtDateTime(r.cancelledAt!)}' : ''}',

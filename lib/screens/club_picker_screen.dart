@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
@@ -32,12 +31,14 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
     return _PickerData(clubs, owner);
   }
 
-  void _reload() => setState(() => _data = _load());
+  void _reload() => setState(() { _data = _load(); });
 
-  void _open(Membership m) {
-    Navigator.of(context).push(
+  /// Reloads on return, e.g. after the club was deleted.
+  Future<void> _open(Membership m) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => HomeScreen(membership: m)),
     );
+    if (mounted) _reload();
   }
 
   Future<void> _createClub() async {
@@ -65,7 +66,7 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),
-            onPressed: () => Supabase.instance.client.auth.signOut(),
+            onPressed: () => signOut(context),
           ),
         ],
       ),

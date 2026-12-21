@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'activity_models.dart' show newUuid;
 import 'models.dart';
 
 /// All database calls in one place. Security is enforced by the database
@@ -66,6 +67,17 @@ class Repo {
       return a.fullName.compareTo(b.fullName);
     });
     return list;
+  }
+
+  /// Admin only: everyone in the club, by surname.
+  Future<List<Athlete>> clubPeople(String clubId) async {
+    final rows = await _db
+        .from('athletes')
+        .select()
+        .eq('club_id', clubId)
+        .order('last_name')
+        .order('first_name');
+    return rows.map(Athlete.fromRow).toList();
   }
 
   /// Admin only: adds a person to a family, or changes one when [id] is set.
@@ -181,6 +193,105 @@ class Repo {
           .update({'role': role})
           .eq('club_id', clubId)
           .eq('account_id', accountId);
+
+  // ---- Club balance --------------------------------------------------------
+
+  /// Entries of the given people, newest first (pending and rejected too).
+  Future<List<LedgerEntry>> ledger(List<String> athleteIds) async {
+    if (athleteIds.isEmpty) return [];
+    final rows = await _db
+        .from('ledger_entries')
+        .select()
+        .inFilter('athlete_id', athleteIds)
+        .order('created_at', ascending: false);
+    return rows.map(LedgerEntry.fromRow).toList();
+  }
+
+  /// Budget amounts of a trip or activity for the given people.
+  Future<List<LedgerEntry>> budgetEntries(
+      {String? tripId, String? activityId, required List<String> athleteIds}) async {
+    if (athleteIds.isEmpty) return [];
+    var q = _db
+        .from('ledger_entries')
+        .select()
+        .inFilter('athlete_id', athleteIds)
+        .not('budget_id', 'is', null);
+    q = tripId != null ? q.eq('trip_id', tripId) : q.eq('activity_id', activityId!);
+    final rows = await q;
+    return rows.map(LedgerEntry.fromRow).toList();
+  }
+
+  /// "I've paid": a pending payment for each person (amount > 0 = paid),
+  /// grouped, for an admin to approve.
+  Future<void> reportPayment(String clubId, Map<String, double> amounts, String? note) async {
+    final group = newUuid();
+    await _db.from('ledger_entries').insert([
+      for (final e in amounts.entries)
+        if (e.value > 0)
+          {
+            'club_id': clubId,
+            'athlete_id': e.key,
+            'kind': 'payment',
+            'amount': -e.value,
+            'status': 'pending',
+            'description': note,
+            'payment_group': group,
+            'created_by': _uid,
+          },
+    ]);
+  }
+
+  /// Admin: payments members reported, oldest first.
+  Future<List<LedgerEntry>> pendingPayments(String clubId) async {
+    final rows = await _db
+        .from('ledger_entries')
+        .select('*, athletes(first_name, last_name)')
+        .eq('club_id', clubId)
+        .eq('status', 'pending')
+        .order('created_at');
+    return rows.map(LedgerEntry.fromRow).toList();
+  }
+
+  /// Admin: approve or reject a pending entry.
+  Future<void> decidePayment(String entryId, bool approve) =>
+      _db.from('ledger_entries').update({
+        'status': approve ? 'approved' : 'rejected',
+        'approved_by': _uid,
+        'approved_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', entryId);
+
+  /// Admin: a payment received (e.g. cash), approved at once.
+  Future<void> recordPayment(String clubId, String athleteId, double amount, String? note) =>
+      _db.from('ledger_entries').insert({
+        'club_id': clubId,
+        'athlete_id': athleteId,
+        'kind': 'payment',
+        'amount': -amount,
+        'status': 'approved',
+        'description': note,
+        'created_by': _uid,
+        'approved_by': _uid,
+        'approved_at': DateTime.now().toUtc().toIso8601String(),
+      });
+
+  // ---- Admin: deleting -----------------------------------------------------
+
+  /// Deletes a profile with its registrations. The database refuses it when
+  /// the person has entries in the club balance.
+  Future<void> deletePerson(String athleteId) =>
+      _db.rpc('delete_person', params: {'p_athlete': athleteId});
+
+  /// Only an empty family can be deleted.
+  Future<void> deleteFamily(String familyId) =>
+      _db.from('families').delete().eq('id', familyId);
+
+  /// The login leaves the club and loses access to its profiles.
+  Future<void> removeClubMember(String clubId, String accountId) => _db.rpc(
+      'remove_club_member', params: {'p_club': clubId, 'p_account': accountId});
+
+  /// Deletes the club and everything in it. [name] must match exactly.
+  Future<void> deleteClub(String clubId, String name) =>
+      _db.rpc('delete_club', params: {'p_club': clubId, 'p_name': name});
 
   static String? _date(DateTime? d) => d == null
       ? null

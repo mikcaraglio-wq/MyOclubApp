@@ -9,7 +9,11 @@ import '../ui/helpers.dart';
 class ActivityEditorScreen extends StatefulWidget {
   final String clubId;
   final Activity? activity;
-  const ActivityEditorScreen({super.key, required this.clubId, this.activity});
+
+  /// Set to create a race of this trip.
+  final String? tripId;
+  const ActivityEditorScreen(
+      {super.key, required this.clubId, this.activity, this.tripId});
 
   @override
   State<ActivityEditorScreen> createState() => _ActivityEditorScreenState();
@@ -33,9 +37,6 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
   late final TextEditingController _location;
   late final TextEditingController _description;
   late final TextEditingController _capacity;
-  late final TextEditingController _expectedCost;
-  late final TextEditingController _lateFee;
-  late final TextEditingController _fees;
 
   bool get _isNew => widget.activity?.id == null;
 
@@ -49,22 +50,14 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
           clubId: widget.clubId,
           title: '',
           startsAt: DateTime(now.year, now.month, now.day + 14, 9),
+          tripId: widget.tripId,
         )..setDefaultDates(_created));
     _title = TextEditingController(text: _a.title);
     _location = TextEditingController(text: _a.location ?? '');
     _description = TextEditingController(text: _a.description ?? '');
     _capacity = TextEditingController(text: _a.capacity?.toString() ?? '');
-    _expectedCost = TextEditingController(text: _money(_a.expectedCost));
-    _lateFee = TextEditingController(text: _money(_a.lateFee));
-    _fees = TextEditingController(
-        text: _a.feeByCategory.entries.map((e) => '${e.key}=${_money(e.value)}').join(', '));
     _loadQuestions();
   }
-
-  static String _money(double? v) => v == null ? '' : v.toStringAsFixed(2);
-
-  static double? _parseMoney(String s) =>
-      s.trim().isEmpty ? null : double.tryParse(s.trim().replaceAll(',', '.'));
 
   Future<void> _loadQuestions() async {
     if (_isNew) {
@@ -81,20 +74,6 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
-  }
-
-  /// "M14=6, W14=6.50" → {"M14": 6.0, "W14": 6.5}
-  Map<String, double>? _parseFees(String s) {
-    final out = <String, double>{};
-    for (final part in s.split(RegExp(r'[;\n]|,(?=\s*[A-Za-z])'))) {
-      if (part.trim().isEmpty) continue;
-      final kv = part.split('=');
-      if (kv.length != 2) return null;
-      final v = _parseMoney(kv[1]);
-      if (v == null || kv[0].trim().isEmpty) return null;
-      out[kv[0].trim().toUpperCase()] = v;
-    }
-    return out;
   }
 
   Future<void> _save() async {
@@ -114,16 +93,15 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
       ..title = _title.text.trim()
       ..location = _location.text.trim().isEmpty ? null : _location.text.trim()
       ..description = _description.text.trim().isEmpty ? null : _description.text.trim()
-      ..capacity = int.tryParse(_capacity.text.trim())
-      ..expectedCost = _parseMoney(_expectedCost.text)
-      ..lateFee = _parseMoney(_lateFee.text)
-      ..feeByCategory = _parseFees(_fees.text) ?? {};
+      ..capacity = int.tryParse(_capacity.text.trim());
+    if (isSimpleType(_a.type)) _a.clearSimpleTypeFields();
 
     if (_a.type != 'competition') {
       _a
         ..raceKind = null
         ..raceFormat = null
-        ..categories = [];
+        ..raceLevel = null;
+      if (_a.type != 'training') _a.categories = [];
     }
 
     setState(() => _busy = true);
@@ -131,6 +109,24 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
       final saved = await _repo.saveActivity(_a);
       await _repo.saveQuestions(saved.id!, _questions, _removed);
       if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Returns false to the caller, which then closes the activity too.
+  Future<void> _delete() async {
+    final ok = await confirmDelete(context,
+        title: 'Delete ${_a.title}?',
+        message: 'The activity is deleted with all its registrations and answers. '
+            'This cannot be undone.');
+    if (!ok) return;
+    setState(() => _busy = true);
+    try {
+      await _repo.deleteActivity(_a.id!);
+      if (mounted) Navigator.pop(context, false);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -174,12 +170,27 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
         ],
         onChanged: (v) => setRace(kind: _a.raceKind, format: v),
       ),
+      DropdownButtonFormField<int?>(
+        initialValue: _a.raceLevel,
+        decoration: const InputDecoration(
+            labelText: 'FISO level',
+            helperText: 'Decides the default entry fee in the budget'),
+        items: const [
+          DropdownMenuItem(value: null, child: Text('Not set')),
+          DropdownMenuItem(value: 4, child: Text('4° livello')),
+          DropdownMenuItem(value: 3, child: Text('3° livello')),
+          DropdownMenuItem(value: 2, child: Text('2° livello')),
+          DropdownMenuItem(value: 1, child: Text('1° livello')),
+        ],
+        onChanged: (v) => setState(() => _a.raceLevel = v),
+      ),
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         title: Text(_a.categories.isEmpty
             ? 'No category list: members type any category'
             : '${_a.categories.length} categories'),
-        subtitle: _a.categories.isEmpty ? null : Text(_a.categories.join(', ')),
+        subtitle:
+            _a.categories.isEmpty ? null : Text(_a.categories.map(categoryLabel).join(', ')),
         children: [
           Wrap(
             spacing: 8,
@@ -187,7 +198,7 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
             children: [
               for (final c in codes)
                 FilterChip(
-                  label: Text(c),
+                  label: Text(categoryLabel(c)),
                   selected: _a.categories.contains(c),
                   onSelected: (on) => setState(() {
                     final next = {..._a.categories};
@@ -199,6 +210,53 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
           ),
         ],
       ),
+    ];
+  }
+
+  /// A training offers one category set; single categories can be left out.
+  List<Widget> _trainingCategorySection(TextTheme text) {
+    final set = trainingCategorySetOf(_a.categories);
+    final codes = set == null ? const <String>[] : trainingCategorySets[set]!;
+    return [
+      const SizedBox(height: 16),
+      Text('Categories', style: text.titleMedium),
+      DropdownButtonFormField<String?>(
+        initialValue: set,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Members choose among'),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('No list: members type any category')),
+          for (final e in trainingCategorySets.entries)
+            DropdownMenuItem(
+                value: e.key,
+                child: Text('${e.key}: ${e.value.map(categoryLabel).join(', ')}',
+                    overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (v) => setState(
+            () => _a.categories = v == null ? [] : [...trainingCategorySets[v]!]),
+      ),
+      if (codes.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final c in codes)
+                FilterChip(
+                  label: Text(categoryLabel(c)),
+                  selected: _a.categories.contains(c),
+                  // At least one stays, so the set is still recognised.
+                  onSelected: (on) {
+                    final next = {..._a.categories};
+                    on ? next.add(c) : next.remove(c);
+                    if (next.isEmpty) return;
+                    setState(() => _a.categories = codes.where(next.contains).toList());
+                  },
+                ),
+            ],
+          ),
+        ),
     ];
   }
 
@@ -239,28 +297,29 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
     });
   }
 
-  /// Only competitions get default registration dates.
+  /// A new activity takes the default dates of its type (see
+  /// defaultDatesFor).
   void _setType(String type) {
-    final was = _a.type;
-    _a.type = type;
-    if (!_isNew || was == type) return;
-    if (type == 'competition') {
-      if (_a.regOpens == null && _a.regCloses == null && _a.cancelDeadline == null) {
-        _a.setDefaultDates(_created);
-      }
-    } else if (was == 'competition') {
-      final d = defaultRegistrationDates(_a.startsAt, _created);
-      if (_a.regOpens == d.opens) _a.regOpens = null;
-      if (_a.regCloses == d.closes) _a.regCloses = null;
-      if (_a.cancelDeadline == d.closes) _a.cancelDeadline = null;
+    if (type == _a.type) return;
+    if (_isNew) {
+      _a.changeType(type, _created);
+    } else {
+      _a.type = type;
+      if (isSimpleType(type)) _a.clearSimpleTypeFields();
+      _a.useTypeCategories();
     }
   }
 
-  /// In a draft competition, default registration dates follow the start.
+  /// In a draft, default dates follow the start. Later only a default end
+  /// does (a training's 90 minutes).
   void _setStart(DateTime start) {
-    if (_a.type == 'competition' && _a.status == 'draft') {
+    if (_a.status == 'draft') {
       _a.moveStart(start, _created);
     } else {
+      final end = defaultDatesFor(_a.type, _a.startsAt, _created).end;
+      if (end != null && _a.endsAt == end) {
+        _a.endsAt = defaultDatesFor(_a.type, start, _created).end;
+      }
       _a.startsAt = start;
     }
   }
@@ -289,10 +348,18 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final simple = isSimpleType(_a.type);
+    final inTrip = _a.tripId != null;
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? 'New activity' : 'Edit activity'),
         actions: [
+          if (!_isNew)
+            IconButton(
+              tooltip: 'Delete activity',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _busy || _loading ? null : _delete,
+            ),
           TextButton(onPressed: _busy || _loading ? null : _save, child: const Text('Save')),
         ],
       ),
@@ -309,6 +376,13 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                     decoration: const InputDecoration(labelText: 'Title *'),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
+                  if (inTrip)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text('This race is part of a trip: status, registration dates '
+                          'and the registration form are the trip\'s.'),
+                    ),
+                  if (!inTrip)
                   DropdownButtonFormField<String>(
                     initialValue: _a.type,
                     decoration: const InputDecoration(labelText: 'Type'),
@@ -327,6 +401,7 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                     decoration: const InputDecoration(labelText: 'Description'),
                     maxLines: null,
                   ),
+                  if (!inTrip)
                   DropdownButtonFormField<String>(
                     initialValue: _a.status,
                     decoration: const InputDecoration(labelText: 'Status'),
@@ -337,15 +412,27 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                     onChanged: (v) => setState(() => _a.status = v ?? _a.status),
                   ),
                   if (_a.type == 'competition') ..._categorySection(text),
+                  if (_a.type == 'training') ..._trainingCategorySection(text),
                   const SizedBox(height: 16),
                   Text('Dates', style: text.titleMedium),
                   _dateTile('Start', _a.startsAt, (d) => _setStart(d ?? _a.startsAt),
                       mandatory: true),
                   _dateTile('End', _a.endsAt, (d) => _a.endsAt = d),
-                  _dateTile('Registration opens', _a.regOpens, (d) => _a.regOpens = d),
-                  _dateTile('Registration closes', _a.regCloses, _a.setRegCloses),
-                  _dateTile('Free cancellation until', _a.cancelDeadline,
-                      (d) => _a.cancelDeadline = d),
+                  if (!simple && !inTrip)
+                    _dateTile('Registration opens', _a.regOpens, (d) => _a.regOpens = d),
+                  if (!inTrip)
+                    _dateTile('Registration closes', _a.regCloses, _a.setRegCloses),
+                  if (!simple && !inTrip)
+                    _dateTile('Free cancellation until', _a.cancelDeadline,
+                        (d) => _a.cancelDeadline = d),
+                  if (simple)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text('Registration is open as soon as the training is '
+                          'published, and can be cancelled for free until it closes. '
+                          'For a more elaborate training, create a camp.'),
+                    ),
+                  if (!inTrip)
                   TextFormField(
                     controller: _capacity,
                     decoration: const InputDecoration(
@@ -356,50 +443,7 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                         ? 'Whole number above 0'
                         : null,
                   ),
-                  const SizedBox(height: 16),
-                  Text('Costs', style: text.titleMedium),
-                  DropdownButtonFormField<String>(
-                    initialValue: _a.paymentMode,
-                    decoration: const InputDecoration(labelText: 'Payment'),
-                    items: [
-                      for (final e in paymentModes.entries)
-                        DropdownMenuItem(value: e.key, child: Text(e.value)),
-                    ],
-                    onChanged: (v) => setState(() => _a.paymentMode = v ?? _a.paymentMode),
-                  ),
-                  if (_a.paymentMode != 'none') ...[
-                    TextFormField(
-                      controller: _expectedCost,
-                      decoration: const InputDecoration(
-                          labelText: 'Expected cost per athlete (€)',
-                          helperText: 'Used when no category fee matches'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (v) => (v != null && v.trim().isNotEmpty && _parseMoney(v) == null)
-                          ? 'Enter an amount, e.g. 12.50'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: _fees,
-                      decoration: const InputDecoration(
-                          labelText: 'Cost by category (optional)',
-                          hintText: 'M14=6, W14=6, M21=12'),
-                      validator: (v) => _parseFees(v ?? '') == null
-                          ? 'Use the form CATEGORY=amount, separated by commas'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: _lateFee,
-                      decoration: const InputDecoration(
-                          labelText: 'Late-cancellation charge (€)',
-                          helperText: 'Empty = the athlete\'s expected cost'),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      validator: (v) => (v != null && v.trim().isNotEmpty && _parseMoney(v) == null)
-                          ? 'Enter an amount, e.g. 12.50'
-                          : null,
-                    ),
-                    if (_a.paymentMode == 'advance')
-                      _dateTile('Pay by', _a.paymentDue, (d) => _a.paymentDue = d),
-                  ],
+                  if (!inTrip) ...[
                   const SizedBox(height: 24),
                   Row(children: [
                     Expanded(child: Text('Registration form', style: text.titleMedium)),
@@ -420,6 +464,7 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                       onUp: i > 0 ? () => _move(i, -1) : null,
                       onDown: i < _questions.length - 1 ? () => _move(i, 1) : null,
                     ),
+                  ],
                 ],
               ),
             ),

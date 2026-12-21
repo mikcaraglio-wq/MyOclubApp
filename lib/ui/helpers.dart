@@ -100,4 +100,36 @@ Future<String?> askText(
   );
 }
 
+/// Asks before deleting. Returns true when confirmed.
+Future<bool> confirmDelete(BuildContext context,
+    {required String title, required String message}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
 String formatEuro(double v) => '€ ${v.abs().toStringAsFixed(2)}';
+
+/// Signs out and closes every screen opened on top of the start screen, so
+/// the sign-in screen appears whatever page the user was on.
+Future<void> signOut(BuildContext context) async {
+  Navigator.of(context).popUntil((route) => route.isFirst);
+  try {
+    await Supabase.instance.client.auth.signOut();
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}

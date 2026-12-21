@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../ui/helpers.dart';
 import 'activities_screen.dart';
 import 'family_screen.dart';
 import 'manage_screen.dart';
@@ -23,10 +24,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = <Widget>[
       ActivitiesScreen(membership: m),
       FamilyScreen(clubId: m.clubId),
-      if (m.isAdmin) ManageScreen(clubId: m.clubId),
+      if (m.isAdmin) ManageScreen(clubId: m.clubId, clubName: m.clubName),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(m.clubName)),
+      appBar: AppBar(
+        title: Text(m.clubName),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => signOut(context),
+          ),
+        ],
+      ),
       body: pages[_tab],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,

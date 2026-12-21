@@ -1,8 +1,5 @@
 import 'dart:math';
 
-double? _toDoubleOrNull(dynamic v) =>
-    v == null ? null : (v is num ? v.toDouble() : double.tryParse(v.toString()));
-
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 
 String? _iso(DateTime? d) => d?.toUtc().toIso8601String();
@@ -35,12 +32,6 @@ const activityStatuses = {
   'archived': 'Archived',
 };
 
-const paymentModes = {
-  'none': 'No payment',
-  'after': 'Pay after the activity',
-  'advance': 'Pay in advance',
-};
-
 const raceKinds = {
   'campionato_italiano': 'Campionato Italiano',
   'coppa_italia': 'Coppa Italia',
@@ -59,8 +50,31 @@ const _ages = ['10', '12', '14', '15', '16', '18', '20', 'E', 'A', 'B', 'C',
   '35', '40', '45', '50', '55', '60', '65', '70', '75', '81'];
 const _individual = ['10', '12', '14', '16', '18', '20', 'E',
   '35', '40', '45', '50', '55', '60', '65', '70', '75', '81'];
-const _openCourses = ['OPEN', 'BIANCO', 'GIALLO', 'VERDE', 'ROSSO', 'AZZURRO',
-  'VIOLA', 'NERO'];
+const _colours = ['NERO', 'VIOLA', 'AZZURRO', 'ROSSO', 'VERDE', 'GIALLO', 'BIANCO'];
+const _openCourses = ['OPEN', ..._colours];
+
+/// The category sets a training can offer (codes in category_rules,
+/// 0008_training_categories.sql). Anyone may choose them.
+const trainingCategorySets = {
+  'Level': ['ESPERTO', 'INTERMEDIO', 'PRINCIPIANTI'],
+  'Course': ['LUNGO DIFFICILE', 'LUNGO FACILE', 'CORTO DIFFICILE', 'CORTO FACILE'],
+  'Colours of the national races': _colours,
+};
+
+/// The set the [categories] of a training come from, or null.
+String? trainingCategorySetOf(List<String> categories) {
+  if (categories.isEmpty) return null;
+  for (final e in trainingCategorySets.entries) {
+    if (categories.every(e.value.contains)) return e.key;
+  }
+  return null;
+}
+
+/// How a category is shown: "Lungo difficile", "Nero", but "M21", "OPEN".
+String categoryLabel(String code) =>
+    trainingCategorySets.values.any((s) => s.contains(code))
+        ? code[0] + code.substring(1).toLowerCase()
+        : code;
 
 List<String> _menAndWomen(List<String> ages) =>
     [for (final a in ages) 'M$a', for (final a in ages) 'W$a'];
@@ -137,6 +151,40 @@ class CategoryOption {
   );
 }
 
+/// Default dates of an activity of [type] created at [created]:
+///   · competition: see [defaultRegistrationDates]; free cancellation until
+///     registration closes
+///   · training: open as soon as it is published, closes at the end of the day
+///     before, no cancellation deadline
+///   · other types: none
+/// A training also ends 90 minutes after its start.
+({DateTime? opens, DateTime? closes, DateTime? cancel, DateTime? end}) defaultDatesFor(
+    String type, DateTime start, DateTime created) {
+  switch (type) {
+    case 'competition':
+      final d = defaultRegistrationDates(start, created);
+      return (opens: d.opens, closes: d.closes, cancel: d.closes, end: null);
+    case 'training':
+      return (
+        opens: null,
+        closes: DateTime(start.year, start.month, start.day - 1, 23, 59),
+        cancel: null,
+        end: start.add(const Duration(minutes: 90)),
+      );
+    default:
+      return (opens: null, closes: null, cancel: null, end: null);
+  }
+}
+
+/// The start time a new activity of [type] gets: 18:00 for trainings,
+/// 9:00 otherwise.
+({int hour, int minute}) defaultStartTime(String type) =>
+    type == 'training' ? (hour: 18, minute: 0) : (hour: 9, minute: 0);
+
+/// Trainings have no opening date and no cancellation deadline.
+/// More elaborate trainings are scheduled as camps.
+bool isSimpleType(String type) => type == 'training';
+
 class Activity {
   String? id;
   String clubId;
@@ -150,14 +198,16 @@ class Activity {
   DateTime? regCloses;
   DateTime? cancelDeadline;
   int? capacity;
-  String paymentMode;
-  double? expectedCost;
-  Map<String, double> feeByCategory;
-  double? lateFee;
-  DateTime? paymentDue;
   String status;
+
+  /// The trip this race belongs to: its registration dates and status are
+  /// the trip's.
+  String? tripId;
   String? raceKind;
   String? raceFormat;
+
+  /// FISO level 1–4 (from the calendar); decides the default entry fee.
+  int? raceLevel;
 
   /// Categories to choose from; empty = any text.
   List<String> categories;
@@ -178,37 +228,74 @@ class Activity {
     this.regCloses,
     this.cancelDeadline,
     this.capacity,
-    this.paymentMode = 'after',
-    this.expectedCost,
-    Map<String, double>? feeByCategory,
-    this.lateFee,
-    this.paymentDue,
     this.status = 'draft',
+    this.tripId,
     this.raceKind,
     this.raceFormat,
+    this.raceLevel,
     List<String>? categories,
     this.externalRef,
-  })  : feeByCategory = feeByCategory ?? {},
-        categories = categories ?? [];
+  }) : categories = categories ?? [];
 
   /// Fills in the default registration dates; free cancellation ends when
   /// registration closes.
   void setDefaultDates(DateTime created) {
-    final d = defaultRegistrationDates(startsAt, created);
+    final d = defaultDatesFor(type, startsAt, created);
     regOpens = d.opens;
     regCloses = d.closes;
-    cancelDeadline = d.closes;
+    cancelDeadline = d.cancel;
+    endsAt = d.end;
+  }
+
+  /// Changes the type. Dates that still have the old type's default value
+  /// take the new type's default; dates set by hand stay.
+  void changeType(String newType, DateTime created) {
+    final before = defaultDatesFor(type, startsAt, created);
+    // A start time still at the old type's default takes the new one.
+    final oldTime = defaultStartTime(type);
+    if (startsAt.hour == oldTime.hour && startsAt.minute == oldTime.minute) {
+      final t = defaultStartTime(newType);
+      startsAt = DateTime(startsAt.year, startsAt.month, startsAt.day, t.hour, t.minute);
+    }
+    final after = defaultDatesFor(newType, startsAt, created);
+    type = newType;
+    if (regOpens == before.opens) regOpens = after.opens;
+    if (regCloses == before.closes) regCloses = after.closes;
+    if (cancelDeadline == before.cancel) cancelDeadline = after.cancel;
+    if (endsAt == before.end) endsAt = after.end;
+    if (isSimpleType(newType)) clearSimpleTypeFields();
+    useTypeCategories();
+  }
+
+  /// A training starts with the first category set; another type drops the
+  /// training categories.
+  void useTypeCategories() {
+    final fromTraining = trainingCategorySetOf(categories) != null;
+    if (type == 'training') {
+      raceKind = null;
+      raceFormat = null;
+      if (!fromTraining) categories = [...trainingCategorySets.values.first];
+    } else if (fromTraining) {
+      categories = [];
+    }
+  }
+
+  /// Empties what a training doesn't use.
+  void clearSimpleTypeFields() {
+    regOpens = null;
+    cancelDeadline = null;
   }
 
   /// Moves the start. Registration dates that still have their default value
   /// move along; dates set by hand stay.
   void moveStart(DateTime start, DateTime created) {
-    final before = defaultRegistrationDates(startsAt, created);
-    final after = defaultRegistrationDates(start, created);
+    final before = defaultDatesFor(type, startsAt, created);
+    final after = defaultDatesFor(type, start, created);
     startsAt = start;
     if (regOpens == before.opens) regOpens = after.opens;
-    if (cancelDeadline == before.closes) cancelDeadline = after.closes;
+    if (cancelDeadline == before.cancel) cancelDeadline = after.cancel;
     if (regCloses == before.closes) regCloses = after.closes;
+    if (endsAt == before.end) endsAt = after.end;
   }
 
   /// Changes the closing date; the cancellation deadline follows if it was
@@ -219,14 +306,6 @@ class Activity {
   }
 
   factory Activity.fromRow(Map<String, dynamic> r) {
-    final fees = <String, double>{};
-    final raw = r['fee_by_category'];
-    if (raw is Map) {
-      raw.forEach((k, v) {
-        final d = _toDoubleOrNull(v);
-        if (d != null) fees[k.toString()] = d;
-      });
-    }
     return Activity(
       id: r['id'] as String,
       clubId: r['club_id'] as String,
@@ -240,14 +319,11 @@ class Activity {
       regCloses: _date(r['reg_closes']),
       cancelDeadline: _date(r['cancel_deadline']),
       capacity: r['capacity'] as int?,
-      paymentMode: r['payment_mode'] as String,
-      expectedCost: _toDoubleOrNull(r['expected_cost']),
-      feeByCategory: fees,
-      lateFee: _toDoubleOrNull(r['late_fee']),
-      paymentDue: _date(r['payment_due']),
       status: r['status'] as String,
+      tripId: r['trip_id'] as String?,
       raceKind: r['race_kind'] as String?,
       raceFormat: r['race_format'] as String?,
+      raceLevel: r['race_level'] as int?,
       categories: ((r['categories'] as List?) ?? const []).cast<String>().toList(),
       externalRef: r['external_ref'] as String?,
     );
@@ -266,14 +342,11 @@ class Activity {
         'reg_closes': _iso(regCloses),
         'cancel_deadline': _iso(cancelDeadline),
         'capacity': capacity,
-        'payment_mode': paymentMode,
-        'expected_cost': expectedCost,
-        'fee_by_category': feeByCategory,
-        'late_fee': lateFee,
-        'payment_due': _iso(paymentDue),
         'status': status,
+        'trip_id': tripId,
         'race_kind': raceKind,
         'race_format': raceFormat,
+        'race_level': raceLevel,
         'categories': categories,
         'external_ref': externalRef,
       };
@@ -288,10 +361,6 @@ class Activity {
 
   bool get freeCancellationNow =>
       cancelDeadline == null || !DateTime.now().isAfter(cancelDeadline!);
-
-  /// Fee for a category, falling back to the default expected cost.
-  double? feeFor(String? category) =>
-      (category != null ? feeByCategory[category] : null) ?? expectedCost;
 }
 
 const questionTypes = {
@@ -389,7 +458,9 @@ class Registration {
   final String? category;
   final String? siCard;
   final String? notes;
-  final double? expectedAmount;
+
+  /// For the club's Direttivo only.
+  final String? adminNote;
   final DateTime? cancelledAt;
   final Map<String, dynamic> answers;
 
@@ -404,7 +475,7 @@ class Registration {
     this.category,
     this.siCard,
     this.notes,
-    this.expectedAmount,
+    this.adminNote,
     this.cancelledAt,
     this.answers = const {},
     this.athleteName,
@@ -427,7 +498,7 @@ class Registration {
       category: r['category'] as String?,
       siCard: r['si_card'] as String?,
       notes: r['notes'] as String?,
-      expectedAmount: _toDoubleOrNull(r['expected_amount']),
+      adminNote: r['admin_note'] as String?,
       cancelledAt: _date(r['cancelled_at']),
       answers: answers,
       athleteName: ath == null ? null : '${ath['last_name']} ${ath['first_name']}',
@@ -440,12 +511,21 @@ class Participant {
   final String name;
   final String? category;
 
-  const Participant(this.athleteId, this.name, this.category);
+  /// Visible to every club member.
+  final String? notes;
+
+  /// Filled by the server for admins only.
+  final String? adminNote;
+
+  const Participant(this.athleteId, this.name, this.category,
+      {this.notes, this.adminNote});
 
   factory Participant.fromRow(Map<String, dynamic> r) => Participant(
         r['athlete_id'] as String,
         '${r['first_name']} ${r['last_name']}',
         r['category'] as String?,
+        notes: r['notes'] as String?,
+        adminNote: r['admin_note'] as String?,
       );
 }
 

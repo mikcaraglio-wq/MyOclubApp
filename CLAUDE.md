@@ -1,0 +1,81 @@
+# MyOclubApp – notes for Claude Code
+
+Club app for orienteering clubs (first user: the owner's club in Italy, ~60
+members). Multi-club from day one. Public GitHub repo, no license yet.
+
+## Stack
+- Flutter, built as an installable **web app (PWA)**. No store apps for now.
+- **Supabase** (free plan, EU region): Postgres + Auth. Security is enforced
+  in the database with row-level security (RLS), never only in the app.
+- Connection settings come from `env.json` via `--dart-define-from-file`.
+  `env.json` is git-ignored and holds only the publishable/anon key.
+  **Never** put a secret / service_role key anywhere in the repo.
+
+## Run
+```
+flutter pub get
+flutter analyze
+flutter run -d chrome --web-port 3000 --dart-define-from-file=env.json
+```
+Developer machine: Ubuntu. Hot restart with `R` in the terminal, not the
+browser reload button.
+
+## Database rules
+- Migrations live in `supabase/migrations/NNNN_name.sql` and are run **by hand,
+  once each, in order**, in the Supabase SQL Editor. Never edit a migration
+  that has already been run: add a new numbered file instead.
+- Business logic that must be trusted (deadlines, capacity, money) goes in
+  `security definer` SQL functions with explicit permission checks
+  (`is_club_admin`, `is_club_member`, `can_edit_athlete`, …), called from the
+  app with `rpc`. Revoke execute from `public, anon`, grant to `authenticated`.
+- Every table carries `club_id` directly or through its parent.
+
+## Data model (short)
+accounts · platform_admins · clubs · club_members(role admin/member) ·
+athletes · athlete_access(relation self/guardian, can_edit) · invites ·
+activities(cancel_deadline, categories, trip_id, status
+draft/open/closed/completed/archived) · trips(reg_opens, reg_closes null =
+automatic from the first race, status pushed to its races) ·
+trip_participants(travels_with_club, accommodation_with_club, drives_car,
+notes, admin_note) · category_rules · budgets(per trip or single activity,
+admin only, status draft/final; closing writes ledger entries) · budget_people(overrides: null = default) · budget_cars ·
+budget_accommodations ·
+questions(default_value, show_if) · polls · poll_responses · answers ·
+registrations(status registered/cancelled/cancelled_late/attended/no_show,
+notes, admin_note) · ledger_entries(trip_id, budget_id) · notifications · push_tokens · audit_log ·
+view athlete_balances.
+
+**Ledger sign convention:** `amount > 0` = debit (athlete owes the club),
+`amount < 0` = credit (payment received, waiver, travel expense). Balance =
+sum of `approved` entries. Members may only insert `pending` entries of kind
+`payment` or `travel_expense`; admins approve.
+
+## People and privacy
+- An account (login) can manage several athletes: parents manage children,
+  children can have their own login linked by a one-time code.
+- Members never see other members' email addresses. "Who's coming" shows
+  name, category (races of a trip) and the public note; the Direttivo note and,
+  for trips, travel/accommodation only to admins.
+- No expected costs: the budget is worked out from real totals afterwards.
+- Athlete details (federation number, medical certificate, balance) are visible
+  to admins and to the athlete's own family only.
+- Children under 14: the parent creates the profile (Italian privacy law).
+
+## Code layout
+- `lib/data/` – models and all database calls (`repository.dart`,
+  `activity_repository.dart`, …)
+- `lib/screens/` – one file per screen
+- `lib/ui/` – shared helpers (dialogs, errors, dates, money)
+
+## Roadmap
+1. Done – login, clubs, invite codes, families, athlete profiles
+2. Done – activities, custom forms, registration, cancellation, who's coming
+3. Payments and club balance
+4. PDF/CSV reports, standalone polls, push notifications and reminders
+5. Pilot with the club, then open to other clubs
+
+## Working agreements
+- The owner reviews and maintains the code: keep it simple and commented.
+- Run `flutter analyze` before saying a step is done.
+- Ask before `git push`. Check that `env.json` is never staged.
+- Keep README.md up to date with setup and usage for each step.

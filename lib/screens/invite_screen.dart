@@ -69,7 +69,7 @@ class _InviteScreenState extends State<InviteScreen> {
             Text(errorText(snap.error!), textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => setState(() => _invite = _load()),
+              onPressed: () => setState(() { _invite = _load(); }),
               child: const Text('Try again'),
             ),
           ]);

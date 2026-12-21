@@ -193,3 +193,64 @@ class ClubMember {
     );
   }
 }
+
+const ledgerKinds = {
+  'fee': 'To pay',
+  'late_fee': 'Late cancellation',
+  'waiver': 'Waiver',
+  'discount': 'Discount',
+  'payment': 'Payment',
+  'refund': 'Refund',
+  'credit': 'Credit',
+  'travel_expense': 'Travel expense',
+  'adjustment': 'Adjustment',
+};
+
+/// One entry of the club balance. amount > 0 = the person owes the club,
+/// amount < 0 = credit (payment received, money the club owes them).
+class LedgerEntry {
+  final String id;
+  final String athleteId;
+  final String kind;
+  final double amount;
+  final String status; // pending, approved, rejected
+  final String? description;
+  final Map<String, dynamic> details;
+  final String? activityId;
+  final String? tripId;
+  final DateTime createdAt;
+
+  /// Filled in the admin list only.
+  final String? athleteName;
+
+  const LedgerEntry({
+    required this.id,
+    required this.athleteId,
+    required this.kind,
+    required this.amount,
+    required this.status,
+    required this.createdAt,
+    this.description,
+    this.details = const {},
+    this.activityId,
+    this.tripId,
+    this.athleteName,
+  });
+
+  factory LedgerEntry.fromRow(Map<String, dynamic> r) {
+    final a = r['athletes'] as Map<String, dynamic>?;
+    return LedgerEntry(
+      id: r['id'] as String,
+      athleteId: r['athlete_id'] as String,
+      kind: r['kind'] as String,
+      amount: _toDouble(r['amount']),
+      status: r['status'] as String,
+      description: r['description'] as String?,
+      details: (r['details'] as Map<String, dynamic>?) ?? const {},
+      activityId: r['activity_id'] as String?,
+      tripId: r['trip_id'] as String?,
+      createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+      athleteName: a == null ? null : '${a['last_name']} ${a['first_name']}',
+    );
+  }
+}

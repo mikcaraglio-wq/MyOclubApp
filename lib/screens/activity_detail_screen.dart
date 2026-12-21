@@ -5,10 +5,14 @@ import '../data/activity_repository.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../ui/dates.dart';
+import '../ui/budget_result.dart';
 import '../ui/helpers.dart';
+import '../ui/person_picker.dart';
 import 'activity_editor_screen.dart';
 import 'admin_registrations_screen.dart';
+import 'budget_screen.dart';
 import 'registration_form_screen.dart';
+import 'trip_detail_screen.dart';
 
 class _DetailData {
   final Activity activity;
@@ -16,8 +20,11 @@ class _DetailData {
   final List<Athlete> athletes;
   final Map<String, Registration> registrations; // athlete id → registration
   final List<Participant> participants;
+
+  /// The family's amounts once the budget is closed.
+  final List<LedgerEntry> budget;
   _DetailData(this.activity, this.questions, this.athletes, this.registrations,
-      this.participants);
+      this.participants, this.budget);
 }
 
 /// Activity information, registration for the family, and who's coming.
@@ -50,31 +57,53 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final regs = await _repo.myRegistrations(
         widget.activityId, athletes.map((a) => a.id).toList());
     final participants = await _repo.participants(widget.activityId);
+    final budget = activity.tripId != null
+        ? <LedgerEntry>[]
+        : await Repo.instance.budgetEntries(
+            activityId: activity.id, athleteIds: athletes.map((a) => a.id).toList());
     return _DetailData(activity, questions, athletes,
-        {for (final r in regs) r.athleteId: r}, participants);
+        {for (final r in regs) r.athleteId: r}, participants, budget);
   }
 
   Future<void> _reload() async {
     final f = _load();
-    setState(() => _data = f);
+    setState(() { _data = f; });
     await f;
   }
 
-  Future<void> _openForm(_DetailData d, Athlete athlete) async {
+  Future<void> _openForm(_DetailData d, Athlete athlete, {Registration? existing}) async {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => RegistrationFormScreen(
         activity: d.activity,
         athlete: athlete,
         questions: d.questions,
-        existing: d.registrations[athlete.id],
+        existing: existing ?? d.registrations[athlete.id],
+        clubName: widget.membership.clubName,
       ),
     ));
     if (saved == true) _reload();
   }
 
+  /// Admin: register anyone in the club, e.g. a member without the app.
+  Future<void> _registerSomeone(_DetailData d) async {
+    final person =
+        await pickClubPerson(context, widget.membership.clubId, onlyParticipants: true);
+    if (person == null || !mounted) return;
+    try {
+      final regs = await _repo.myRegistrations(d.activity.id!, [person.id]);
+      if (!mounted) return;
+      await _openForm(d, person, existing: regs.isEmpty ? null : regs.first);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _openTrip(String tripId) => Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+          builder: (_) => TripDetailScreen(membership: widget.membership, tripId: tripId)));
+
   Future<void> _cancel(_DetailData d, Athlete athlete, Registration reg) async {
     final free = d.activity.freeCancellationNow;
-    final charge = d.activity.lateFee ?? reg.expectedAmount;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -82,8 +111,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         content: Text(free
             ? 'Free cancellation is still possible.'
             : 'The free cancellation deadline has passed. The costs the club '
-                'has already paid will be charged'
-                '${charge != null && d.activity.paymentMode != 'none' ? ' (${formatEuro(charge)})' : ''}.'),
+                'has already paid will be charged.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
@@ -108,6 +136,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           ActivityEditorScreen(clubId: widget.membership.clubId, activity: a),
     ));
     if (saved == true) _reload();
+    if (saved == false && mounted) Navigator.pop(context); // deleted
   }
 
   void _openAdminList(_DetailData d) {
@@ -139,7 +168,17 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           appBar: AppBar(
             title: Text(a.title),
             actions: [
-              if (isAdmin)
+              // A race of a trip has its budget in the trip.
+              if (isAdmin && a.tripId == null)
+                IconButton(
+                    tooltip: 'Budget',
+                    icon: const Icon(Icons.euro),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) =>
+                            BudgetScreen(
+                            clubId: widget.membership.clubId,
+                            clubName: widget.membership.clubName, activity: a)))),
+              if (isAdmin && a.tripId == null)
                 IconButton(
                     tooltip: 'Registrations',
                     icon: const Icon(Icons.list_alt),
@@ -160,6 +199,18 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                 const Divider(height: 32),
                 Text('Registration', style: text.titleMedium),
                 const SizedBox(height: 4),
+                if (a.tripId != null) ...[
+                  const Text('This race is part of a trip: register for the trip, '
+                      'and choose there the races you run.'),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.luggage),
+                      label: const Text('Go to the trip'),
+                      onPressed: () => _openTrip(a.tripId!),
+                    ),
+                  ),
+                ] else ...[
                 if (d.athletes.isEmpty)
                   const Text('Add yourself or your children in the Family tab first.'),
                 for (final ath in d.athletes)
@@ -171,6 +222,20 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                     onRegister: () => _openForm(d, ath),
                     onCancel: (r) => _cancel(d, ath, r),
                   ),
+                if (isAdmin)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.person_add_alt),
+                      label: const Text('Register someone else'),
+                      onPressed: () => _registerSomeone(d),
+                    ),
+                  ),
+                ],
+                if (d.budget.isNotEmpty)
+                  BudgetResultCard(
+                      entries: d.budget,
+                      names: {for (final a in d.athletes) a.id: a.fullName}),
                 const Divider(height: 32),
                 Text("Who's coming (${d.participants.length})", style: text.titleMedium),
                 if (d.participants.isEmpty)
@@ -178,14 +243,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                     padding: EdgeInsets.only(top: 8),
                     child: Text('Nobody yet.'),
                   ),
-                for (final p in d.participants)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_outline),
-                    title: Text(p.name),
-                    trailing: Text(p.category ?? ''),
-                  ),
+                for (final p in d.participants) _ParticipantTile(participant: p),
               ],
             ),
           ),
@@ -212,12 +270,6 @@ class _InfoBlock extends StatelessWidget {
           ]),
         );
 
-    final fee = a.expectedCost;
-    final feeLines = [
-      if (fee != null) 'Expected cost ${formatEuro(fee)}',
-      ...a.feeByCategory.entries.map((e) => '${e.key}: ${formatEuro(e.value)}'),
-    ];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -227,13 +279,13 @@ class _InfoBlock extends StatelessWidget {
         row(Icons.event,
             a.endsAt == null ? fmtDateTime(a.startsAt) : '${fmtDateTime(a.startsAt)} – ${fmtDateTime(a.endsAt!)}'),
         if (a.location != null && a.location!.isNotEmpty) row(Icons.place, a.location!),
-        if (a.regCloses != null) row(Icons.how_to_reg, 'Registration closes ${fmtDateTime(a.regCloses!)}'),
-        if (a.cancelDeadline != null)
-          row(Icons.event_busy, 'Free cancellation until ${fmtDateTime(a.cancelDeadline!)}'),
-        if (a.capacity != null) row(Icons.groups, '$registered / ${a.capacity} places taken'),
-        if (a.paymentMode != 'none')
-          row(Icons.euro,
-              '${paymentModes[a.paymentMode]}${feeLines.isEmpty ? '' : '\n${feeLines.join('\n')}'}'),
+        if (a.tripId == null) ...[
+          if (a.regCloses != null)
+            row(Icons.how_to_reg, 'Registration closes ${fmtDateTime(a.regCloses!)}'),
+          if (a.cancelDeadline != null)
+            row(Icons.event_busy, 'Free cancellation until ${fmtDateTime(a.cancelDeadline!)}'),
+          if (a.capacity != null) row(Icons.groups, '$registered / ${a.capacity} places taken'),
+        ],
         if (a.description != null && a.description!.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(a.description!),
@@ -300,6 +352,43 @@ class _AthleteRegistrationTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ParticipantTile extends StatelessWidget {
+  final Participant participant;
+  const _ParticipantTile({required this.participant});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = participant;
+    final note = p.notes?.trim() ?? '';
+    final adminNote = p.adminNote?.trim() ?? '';
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.person_outline),
+      title: Text(p.name),
+      trailing: Text(p.category == null ? '' : categoryLabel(p.category!)),
+      subtitle: note.isEmpty && adminNote.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (note.isNotEmpty) Text(note),
+                if (adminNote.isNotEmpty)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.lock_outline,
+                        size: 14, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text('Direttivo: $adminNote',
+                          style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                    ),
+                  ]),
+              ],
+            ),
     );
   }
 }

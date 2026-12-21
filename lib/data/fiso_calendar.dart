@@ -65,6 +65,7 @@ class FisoRace {
         startsAt: DateTime(date.year, date.month, date.day, 9),
         raceKind: kind,
         raceFormat: format,
+        raceLevel: level,
         categories: standardCategories(kind, format),
         externalRef: ref,
       )..setDefaultDates(created);

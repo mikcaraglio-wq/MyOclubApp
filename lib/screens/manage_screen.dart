@@ -3,13 +3,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import '../ui/person_picker.dart';
 import 'family_detail_screen.dart';
 
-/// Admin tab: families (all profiles in the club) and member roles.
+/// Admin tab: payments to approve, families (all profiles in the club),
+/// member roles, and deleting the club.
 class ManageScreen extends StatefulWidget {
   final String clubId;
-  const ManageScreen({super.key, required this.clubId});
+  final String clubName;
+  const ManageScreen({super.key, required this.clubId, required this.clubName});
 
   @override
   State<ManageScreen> createState() => _ManageScreenState();
@@ -17,7 +21,7 @@ class ManageScreen extends StatefulWidget {
 
 class _ManageScreenState extends State<ManageScreen> {
   final _repo = Repo.instance;
-  late Future<(List<Family>, List<ClubMember>)> _data;
+  late Future<(List<Family>, List<ClubMember>, List<LedgerEntry>)> _data;
 
   @override
   void initState() {
@@ -25,15 +29,16 @@ class _ManageScreenState extends State<ManageScreen> {
     _data = _load();
   }
 
-  Future<(List<Family>, List<ClubMember>)> _load() async {
+  Future<(List<Family>, List<ClubMember>, List<LedgerEntry>)> _load() async {
     final families = await _repo.families(widget.clubId);
     final members = await _repo.clubMembers(widget.clubId);
-    return (families, members);
+    final pending = await _repo.pendingPayments(widget.clubId);
+    return (families, members, pending);
   }
 
   Future<void> _reload() async {
     final f = _load();
-    setState(() => _data = f);
+    setState(() { _data = f; });
     await f;
   }
 
@@ -46,6 +51,36 @@ class _ManageScreenState extends State<ManageScreen> {
       if (mounted) await _openFamily(family);
     } catch (e) {
       if (mounted) showError(context, e);
+    }
+  }
+
+  /// Approve or reject a payment (or travel expense) reported by a member.
+  Future<void> _decide(LedgerEntry e, bool approve) async {
+    try {
+      await _repo.decidePayment(e.id, approve);
+      if (mounted) await _reload();
+    } catch (err) {
+      if (mounted) showError(context, err);
+    }
+  }
+
+  /// A payment the club received directly (cash, bank transfer seen by the
+  /// treasurer): approved at once.
+  Future<void> _recordPayment() async {
+    final person = await pickClubPerson(context, widget.clubId);
+    if (person == null || !mounted) return;
+    final text = await askText(context,
+        title: 'Payment from ${person.fullName}',
+        label: 'Amount received (€)',
+        confirm: 'Record',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true));
+    final amount = double.tryParse((text ?? '').replaceAll(',', '.'));
+    if (amount == null || amount <= 0 || !mounted) return;
+    try {
+      await _repo.recordPayment(widget.clubId, person.id, amount, 'Payment received');
+      if (mounted) await _reload();
+    } catch (err) {
+      if (mounted) showError(context, err);
     }
   }
 
@@ -84,17 +119,51 @@ class _ManageScreenState extends State<ManageScreen> {
     }
   }
 
+  Future<void> _removeMember(ClubMember m) async {
+    final ok = await confirmDelete(context,
+        title: 'Remove ${m.displayName} from the club?',
+        message: 'This login leaves the club and loses access to its profiles. '
+            'The profiles and their registrations stay: you can send a new '
+            'login link later.');
+    if (!ok) return;
+    try {
+      await _repo.removeClubMember(widget.clubId, m.accountId);
+      _reload();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  /// Asks for the exact club name, then deletes everything.
+  Future<void> _deleteClub() async {
+    final name = await askText(context,
+        title: 'Delete ${widget.clubName}?',
+        label: 'Type the club name to confirm',
+        confirm: 'Delete the club');
+    if (name == null || !mounted) return;
+    if (name != widget.clubName) {
+      showInfo(context, 'The name does not match. Nothing was deleted.');
+      return;
+    }
+    try {
+      await _repo.deleteClub(widget.clubId, name);
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = Supabase.instance.client.auth.currentUser?.id;
-    return FutureBuilder<(List<Family>, List<ClubMember>)>(
+    return FutureBuilder<(List<Family>, List<ClubMember>, List<LedgerEntry>)>(
       future: _data,
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text(errorText(snap.error!)));
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final (families, members) = snap.data!;
+        final (families, members, pending) = snap.data!;
         final text = Theme.of(context).textTheme;
 
         return RefreshIndicator(
@@ -102,6 +171,50 @@ class _ManageScreenState extends State<ManageScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Row(
+                children: [
+                  Expanded(
+                      child: Text('Payments to approve (${pending.length})',
+                          style: text.titleMedium)),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.euro),
+                    label: const Text('Record a payment'),
+                    onPressed: _recordPayment,
+                  ),
+                ],
+              ),
+              if (pending.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Nothing to approve.'),
+                ),
+              for (final e in pending)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.hourglass_top),
+                  title: Text('${e.athleteName ?? ''} · ${formatEuro(e.amount)}'),
+                  subtitle: Text([
+                    ledgerKinds[e.kind] ?? e.kind,
+                    fmtDate(e.createdAt.toLocal()),
+                    if (e.description?.isNotEmpty ?? false) e.description!,
+                  ].join(' · ')),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Reject',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => _decide(e, false),
+                      ),
+                      IconButton(
+                        tooltip: 'Approve',
+                        icon: const Icon(Icons.check),
+                        onPressed: () => _decide(e, true),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 32),
               Row(
                 children: [
                   Expanded(
@@ -143,12 +256,34 @@ class _ManageScreenState extends State<ManageScreen> {
                   subtitle: Text(m.email ?? ''),
                   trailing: m.accountId == me
                       ? const Text('You')
-                      : TextButton(
-                          onPressed: () => _toggleRole(m),
-                          child: Text(
-                              m.role == 'admin' ? 'Remove admin' : 'Make admin'),
+                      : PopupMenuButton<String>(
+                          onSelected: (v) =>
+                              v == 'role' ? _toggleRole(m) : _removeMember(m),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                                value: 'role',
+                                child: Text(m.role == 'admin'
+                                    ? 'Remove admin rights'
+                                    : 'Make admin')),
+                            const PopupMenuItem(
+                                value: 'remove', child: Text('Remove from the club')),
+                          ],
                         ),
                 ),
+              const Divider(height: 32),
+              Text('Delete the club', style: text.titleMedium),
+              const Text('Deletes the club with all its people, families, '
+                  'activities, trips, registrations and balance. This cannot be undone.'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error),
+                  icon: const Icon(Icons.delete_forever),
+                  label: Text('Delete ${widget.clubName}'),
+                  onPressed: _deleteClub,
+                ),
+              ),
             ],
           ),
         );

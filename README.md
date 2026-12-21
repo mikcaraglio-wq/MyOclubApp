@@ -10,9 +10,12 @@ the club balance. It's built with Flutter (installable web app) and Supabase.
   questions, summary counts), registration and cancellation with deadlines
   and capacity, "who's coming", admin list of registrations with a summary.
   Competitions have FISO categories that depend on sex and age, default
-  registration dates, and an import from the FISO calendar.
-- Next, step 3: payments and the club balance (fees, late-cancellation charges,
-  waivers, "I've paid", travel expenses, admin approval).
+  registration dates, and an import from the FISO calendar. **Trips** group
+  several races of one journey. Admins can register anyone in the club.
+- Next, step 3: payments and the club balance, worked out from the real totals
+  after the activity (entry fees, shared travel and accommodation costs,
+  late-cancellation charges, waivers, "I've paid", travel expenses, admin
+  approval). The app asks for no expected costs in advance.
 
 See [Open points](#open-points) for what is still undecided.
 
@@ -29,7 +32,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -92,7 +95,8 @@ Run the automated tests with `flutter test`.
 ## Activities
 
 - Admins tap **New activity** on the Activities tab. Set the dates,
-  deadlines, maximum participants, costs and the registration form.
+  deadlines, maximum participants and the registration form. There are no
+  costs to enter: the budget is worked out afterwards (step 3).
 - Save it as **Draft** while you prepare it (members can't see it), then
   set the status to **Open for registration**.
 - For a competition, choose **Kind of race** and **Format**: this fills in the
@@ -108,7 +112,33 @@ Run the automated tests with `flutter test`.
   After it, the registration is marked *cancelled late* and will be charged
   (from step 3).
 - Admins see everyone's answers and the summary with the **list** icon at
-  the top of the activity.
+  the top of the activity. With **Register someone else** they register anyone
+  in the club, e.g. a member without the app. People from outside the club are
+  first added under **Manage** (for example in a family called "Ospiti").
+
+### Trips
+
+A trip groups the races of one journey, e.g. the first and second Coppa Italia
+of a weekend: one object for the budget, while each race keeps its own date and
+categories.
+
+- Admins tap **New activity → Trip**, then **Add existing** (e.g. imported FISO
+  races) or **New race**. A race belongs to at most one trip.
+- The trip's **status** is also the status of its races. **Registration opens**
+  as soon as the trip is published, unless you set a date. **Registration
+  closes** automatically by the competition rule applied to the **first race**
+  (see Default dates), unless you set a date. The races' own registration dates
+  are ignored.
+- People register **once for the trip**: whether they **travel** and **stay**
+  with the club, the races they run (a category for each), the notes. Someone
+  who doesn't run (a parent, a driver) registers with no races. Changes are
+  possible until registration closes; a race dropped or a trip cancelled after
+  that counts as a late cancellation.
+- **Who's coming** shows each person's races, categories and public note. Only
+  admins see who travels and stays with the club (and the Direttivo note), with
+  totals per race and category.
+- Deleting a trip deletes its registrations; the races stay as single
+  competitions.
 
 ### Import races from FISO
 
@@ -119,8 +149,8 @@ Run the automated tests with `flutter test`.
 3. Check the list and create the drafts. Races already imported are skipped,
    and the app says so if FISO has changed their date. Cancelled races and rows
    without a FISO number can't be imported.
-4. In each draft set the start time (9:00 is a placeholder) and the costs, then
-   set the status to **Open for registration**.
+4. In each draft set the start time (9:00 is a placeholder), then set the
+   status to **Open for registration**, or group the races in a trip.
 
 Keep downloaded files in `exports/`, which is not uploaded to GitHub.
 
@@ -136,13 +166,24 @@ New competitions, created or imported, get these dates. Admins can change them.
 
 The 9 days leave the club time to send its entries: in the 2026 rules, FISO
 closes level 3 races on the Sunday before the race weekend at 23:59. While the
-competition is a draft, dates you haven't changed follow the start date. Other
-types of activity have no default dates yet.
+activity is a draft, dates you haven't changed follow the start date.
+
+**Trainings** are kept simple: a new training starts at 18:00 and ends 90
+minutes later (the end follows the start until you change it). Registration is
+open as soon as the training is published (no opening date) and closes by
+default at 23:59 the day before. There
+is no cancellation deadline, so cancelling is always free until registration
+closes. A training offers one set of categories, which anyone may
+choose whatever their sex and age: **level** (Esperto, Intermedio, Principianti),
+**course** (Lungo difficile, Lungo facile, Corto difficile, Corto facile) or the
+**colours** of the national races (Nero to Bianco). New trainings start with the
+level set; single categories can be left out. A more elaborate training
+(deadlines, programme) is created as a **camp**. Camps, events and other activities have no default dates yet.
 
 ### Category rules
 
 The rules are in the `category_rules` table (`0004_categories.sql`) and the
-`category_options` function (latest version in `0005_elite_age.sql`). The lists
+`category_options` function (latest version in `0007_senior_open.sql`). The lists
 per race are in `standardCategories` in `lib/data/activity_models.dart`.
 Sources: FISO Regolamento Gare CO 2026 and Regolamento Tecnico Federale,
 art. 6.2.1.
@@ -154,10 +195,85 @@ art. 6.2.1.
   stay in their own category when the race offers it.
 - Masters may choose any younger master category (M70 → M65 … M35). This is
   wider than the letter of art. 6.2.1, which asks for a harder course.
-- Ages 21-34 choose Elite, A, B or C.
+- From 17 years (M/W 18) up, everyone may also choose Elite, A, B or C:
+  juniors and masters as well as ages 21-34. Their own age category is still
+  the one proposed.
 - Women may also choose men's categories by the same rules.
-- Elite is open from 17 years (M/W 18) up. The requirement of more than 40
+- For Elite, the requirement of more than 40
   Lista Base points from 2027 is **not** checked.
+
+## Budget (admins)
+
+Every trip, and every activity that is not in a trip, has a **budget** page:
+the **€** icon at the top. It works out what each person owes the club, from
+the real costs entered afterwards.
+
+**People** – everyone registered, also late cancellations (the club still pays
+their entry fees). An empty field uses the default shown in grey.
+
+| Column | Default | |
+|---|---|---|
+| Class | from the registrations; "Mixed classes" if they differ by day | |
+| Travel 0–1, Accom. 0–1 | 1 if they said yes at registration, else 0 | e.g. 0.5 for half the trip, or a baby |
+| Car | their answer to "Can your car drive athletes?" | |
+| Due: entry fee | sum of the FISO fees of their races (below) | |
+| Due: travel | cost of all cars × their travel share ÷ sum of travel shares | |
+| Due: accom. | total of all accommodations × their share ÷ sum of shares | |
+| Due: other | 0 | e.g. a dinner or a club shirt |
+| Owed: waiver, other | 0 | |
+| Owed: car | the cost of their car, if it drove athletes | |
+| Total | due − owed: **red** = owes the club, **green** = the club owes them | |
+
+**Cars** – km × € per km (default 0.21) + highway + other, for each person whose
+car drove athletes. **Accommodation** – one line per place, with its total cost.
+
+Default entry fee per race, from the FISO *Regolamento Gare 2026 CO*: **level 3**
+€ 7 for M/W10–16 and the white and yellow courses, € 15 for every other
+category. Levels 1–2 (at most € 10, set by the region), level 4 (agreed with
+FISO race by race) and races without a level: **0**, enter the real fee. Imported
+races get their level from the FISO file; others can set it under Edit activity.
+Single activities have no travel, accommodation or car questions: they start at
+0 / no.
+
+### Draft, closing and PDF
+
+A budget is a **draft** while you fill it in: every change is saved with
+**Save** and nobody else sees it. **PDF** opens the budget tables in a new
+browser tab with the print dialog, at any stage: choose "Save as PDF" as the
+printer to get the file. If nothing opens, allow pop-ups for the app's site.
+
+**Close budget** writes each person's total to their club balance (amounts of
+0 are skipped) and makes the budget read-only. **Reopen** takes those amounts
+off the balances again, so you can correct the budget and close it once more.
+Payments already made are kept.
+
+### What members see and how they pay
+
+Once the budget is closed, the trip or activity page shows the family
+**To pay** or **Credit** for each person, with how it was made up. In the
+**Family** tab each person's balance adds up every closed budget. A member can:
+
+- pay (bank transfer, cash…) and press **I've paid**: the payment is *pending*
+  until an admin approves it;
+- or do nothing: the amount stays on the balance as a debit (or credit) and is
+  settled with the next trips.
+
+Admins find the pending payments at the top of **Manage** (✓ approve, ✕
+reject). **Record a payment** adds a payment received directly, approved at
+once.
+
+## Deleting (admins)
+
+Every delete asks for confirmation and cannot be undone.
+
+| What | Where | What happens |
+|---|---|---|
+| Activity | Edit activity → bin icon | Deleted with its registrations and answers. |
+| Trip | Edit trip → bin icon | Its registrations are deleted; the races stay as single competitions. |
+| Person | Manage → family → person → bin icon | Deleted with their registrations; a connected login loses access. Refused if the person has entries in the club balance. |
+| Family | Manage → family → bin icon | Only when it is empty. |
+| Login | Manage → Connected logins → ⋮ → Remove from the club | Leaves the club and loses access; the profiles stay. You can't remove yourself, so the club always keeps an admin. |
+| Club | Manage → Delete the club | Type the exact club name. Everything in the club is deleted. |
 
 ## Families
 
@@ -196,6 +312,13 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0003_families.sql` | Families and personal login links | Use it together with the new app version. Existing people are grouped into families by their current parents: check them under **Manage**. Old codes stop working. |
 | `0004_categories.sql` | Race categories and FISO import | Add the **sex** of every existing athlete under **Manage**. |
 | `0005_elite_age.sql` | Elite only from 17 years | Registrations already made are not changed. |
+| `0006_registration_notes.sql` | A public note and a Direttivo-only note on each registration, shown under "Who's coming" | Use it together with the new app version. Notes already written become visible to everyone. |
+| `0007_senior_open.sql` | A, B and C also for juniors from M/W 18 and masters | Registrations already made are not changed. |
+| `0008_training_categories.sql` | Category sets for trainings | – |
+| `0009_trips.sql` | Trips; expected costs removed | Use it together with the new app version. The expected costs already entered are deleted. |
+| `0010_deletions.sql` | Admins delete people, logins and the club | Use it together with the new app version. |
+| `0011_budgets.sql` | Budgets; car question in trips; FISO level of races | Use it together with the new app version. Set the **FISO level** of races imported before (Edit activity). |
+| `0012_budget_close_payments.sql` | Closing budgets, club balances and payments | Use it together with the new app version. Run `flutter pub get`. |
 
 ## Open points
 
@@ -203,10 +326,13 @@ Run the files you haven't run yet, in order, then restart the app.
 - **Elite:** decide how to handle the 40 Lista Base points.
 - **Regional races:** the import leaves out level 1 and 2. Piemonte, Liguria and
   Lombardia are the regions of interest.
-- **Trainings and other activities:** rules for their default dates.
+- **Camps, events and other activities:** rules for their default dates.
 - **Families:** a person belongs to one family, and every parent in it sees every
   child in it. Separated parents with children from new partners don't fit yet.
 - **Publishing:** the app must be online before login links work for members.
+- **2027 entry fees:** check them when FISO publishes the 2027 rules.
+- **Trips:** questions of their own (like the activity form) are not possible
+  yet; the races' own form questions are not asked in a trip.
 
 ## Project layout
 
@@ -216,7 +342,7 @@ lib/main.dart          app start
 lib/config.dart        reads SUPABASE_URL / SUPABASE_ANON_KEY
 lib/data/              models and all database calls
                        (activity_* = activities, forms, registrations;
-                       fiso_calendar = reads the FISO csv)
+                       trip_models = trips; fiso_calendar = reads the FISO csv)
 lib/screens/           one file per screen
 lib/ui/                dialogs, error messages, dates, formatting
 test/                  automated tests

@@ -28,7 +28,7 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
 
   Future<void> _reload() async {
     final f = _repo.family(widget.familyId);
-    setState(() => _family = f);
+    setState(() { _family = f; });
     await f;
   }
 
@@ -50,6 +50,18 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
         initial: f.name);
     if (name == null || name.isEmpty || name == f.name) return;
     await _run(() => _repo.renameFamily(f.id, name));
+  }
+
+  Future<void> _deleteFamily(Family f) async {
+    final ok = await confirmDelete(context,
+        title: 'Delete the family ${f.name}?', message: 'The family is empty.');
+    if (!ok) return;
+    try {
+      await _repo.deleteFamily(f.id);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   Future<void> _openForm({Athlete? person, String role = 'child'}) async {
@@ -142,6 +154,13 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                   tooltip: 'Rename family',
                   icon: const Icon(Icons.edit),
                   onPressed: () => _rename(family),
+                ),
+              // Only an empty family: delete its people first.
+              if (family != null && family.people.isEmpty)
+                IconButton(
+                  tooltip: 'Delete family',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _deleteFamily(family),
                 ),
             ],
           ),

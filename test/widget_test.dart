@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myoclub_app/data/activity_models.dart';
+import 'package:myoclub_app/data/trip_models.dart';
+import 'package:myoclub_app/data/budget_models.dart';
 import 'package:myoclub_app/data/fiso_calendar.dart';
 import 'package:myoclub_app/data/models.dart';
 import 'package:myoclub_app/ui/helpers.dart';
@@ -178,5 +180,148 @@ void main() {
       a.setRegCloses(DateTime(2027, 5, 12));
       expect(a.cancelDeadline, DateTime(2027, 5, 5));
     });
+  
+    test('trainings close the day before, with no costs', () {
+      final a = Activity(
+          clubId: 'c', title: 't', startsAt: DateTime(2027, 3, 10, 18))
+        ..setDefaultDates(created);
+      a.changeType('training', created);
+      expect(a.regOpens, isNull);
+      expect(a.regCloses, DateTime(2027, 3, 9, 23, 59));
+      expect(a.cancelDeadline, isNull);
+
+      a.moveStart(DateTime(2027, 3, 12, 18), created);
+      expect(a.regCloses, DateTime(2027, 3, 11, 23, 59));
+
+      a.changeType('competition', created);
+      expect(a.regOpens, created);
+      expect(a.regCloses, DateTime(2027, 3, 3, 23, 59)); // 11 days away
+      expect(a.cancelDeadline, a.regCloses);
+    });
+
+  test('Trainings offer one category set', () {
+    final created = DateTime(2027, 3, 1, 15, 30);
+    final a = Activity(clubId: 'c', title: 't', startsAt: DateTime(2027, 3, 10, 18))
+      ..categories = standardCategories('coppa_italia', 'long');
+    a.changeType('training', created);
+    expect(a.categories, ['ESPERTO', 'INTERMEDIO', 'PRINCIPIANTI']);
+    expect(trainingCategorySetOf(['LUNGO FACILE', 'CORTO FACILE']), 'Course');
+    expect(trainingCategorySetOf(['NERO', 'BIANCO']), 'Colours of the national races');
+    expect(trainingCategorySetOf(['M21']), isNull);
+    expect(categoryLabel('LUNGO DIFFICILE'), 'Lungo difficile');
+    expect(categoryLabel('NERO'), 'Nero');
+    expect(categoryLabel('M21'), 'M21');
+    a.changeType('camp', created);
+    expect(a.categories, isEmpty);
   });
+
+  test('Trainings start at 18:00 and last 90 minutes', () {
+    final created = DateTime(2027, 3, 1, 15, 30);
+    final a = Activity(clubId: 'c', title: 't', startsAt: DateTime(2027, 3, 15, 9))
+      ..setDefaultDates(created);
+    a.changeType('training', created);
+    expect(a.startsAt, DateTime(2027, 3, 15, 18));
+    expect(a.endsAt, DateTime(2027, 3, 15, 19, 30));
+    expect(a.regCloses, DateTime(2027, 3, 14, 23, 59));
+
+    a.moveStart(DateTime(2027, 3, 16, 17, 30), created);
+    expect(a.endsAt, DateTime(2027, 3, 16, 19));
+
+    a.endsAt = DateTime(2027, 3, 16, 20);
+    a.moveStart(DateTime(2027, 3, 17, 17, 30), created);
+    expect(a.endsAt, DateTime(2027, 3, 16, 20)); // set by hand: stays
+
+    final b = Activity(clubId: 'c', title: 't', startsAt: DateTime(2027, 3, 15, 9))
+      ..setDefaultDates(created);
+    b.changeType('training', created);
+    b.changeType('camp', created);
+    expect(b.startsAt, DateTime(2027, 3, 15, 9));
+    expect(b.endsAt, isNull);
+  });
+
+  test('Trips close by the rule of their first race', () {
+    final created = DateTime(2027, 3, 1, 15, 30);
+    final t = Trip(clubId: 'c', createdAt: created, races: [
+      Activity(clubId: 'c', title: 'CI1', startsAt: DateTime(2027, 4, 10, 10)),
+      Activity(clubId: 'c', title: 'CI2', startsAt: DateTime(2027, 4, 11, 9),
+          endsAt: DateTime(2027, 4, 11, 13)),
+    ]);
+    expect(t.automaticCloses, DateTime(2027, 4, 1, 23, 59));
+    expect(t.closes, t.automaticCloses);
+    expect(t.lastDay, DateTime(2027, 4, 11, 13));
+    t.regCloses = DateTime(2027, 4, 5, 20);
+    expect(t.closes, DateTime(2027, 4, 5, 20));
+    expect(Trip(clubId: 'c').closes, isNull);
+  });
+
+  test('Default entry fees follow the FISO 2026 rules', () {
+    expect(defaultEntryFee(3, 'M14'), 7);
+    expect(defaultEntryFee(3, 'W16'), 7);
+    expect(defaultEntryFee(3, 'BIANCO'), 7);
+    expect(defaultEntryFee(3, 'M18'), 15);
+    expect(defaultEntryFee(3, 'ME'), 15);
+    expect(defaultEntryFee(3, 'M45'), 15);
+    expect(defaultEntryFee(3, 'VERDE'), 15);
+    expect(defaultEntryFee(4, 'M21'), 0); // agreed per race
+    expect(defaultEntryFee(2, 'M21'), 0);
+    expect(defaultEntryFee(null, 'M21'), 0);
+    expect(classLabel(['M45', 'M45']), 'M45');
+    expect(classLabel(['M45', 'MA']), 'Mixed classes');
+    expect(classLabel([null]), isNull);
+  });
+
+  test('Budget shares travel and accommodation by the 0–1 shares', () {
+    final mario = BudgetLine(
+        athleteId: 'm', name: 'Mario', defaultTravel: 1, defaultAccommodation: 1,
+        defaultDrives: true, defaultEntryFee: 30);
+    final anna = BudgetLine(
+        athleteId: 'a', name: 'Anna', defaultTravel: 1, defaultAccommodation: 1,
+        defaultEntryFee: 14);
+    final baby = BudgetLine(athleteId: 'b', name: 'Baby', defaultTravel: 1)
+      ..accommodation = 0.5;
+    final b = Budget(lines: [mario, anna, baby], accommodations: [
+      BudgetAccommodation(name: 'Hotel', total: 250),
+    ]);
+    b.drivers.single.$2
+      ..km = 300 // 300 × 0.21 = 63
+      ..highway = 27; // car = 90
+    expect(b.carsTotal, closeTo(90, 1e-9));
+    expect(b.travelCost(anna), closeTo(30, 1e-9)); // 90 / 3
+    expect(b.accommodationCost(anna), closeTo(100, 1e-9)); // 250 × 1 / 2.5
+    expect(b.accommodationCost(baby), closeTo(50, 1e-9));
+    // Mario: 30 + 30 + 100 − 90 (his car)
+    expect(b.total(mario), closeTo(70, 1e-9));
+    anna.waiver = 14;
+    expect(b.total(anna), closeTo(130, 1e-9));
+    anna.otherDue = 8; // e.g. a dinner
+    expect(b.total(anna), closeTo(138, 1e-9));
+    anna.otherDue = 0;
+    // All totals together = fees − waivers + accommodation (cars cancel out).
+    final sum = b.lines.fold(0.0, (s, l) => s + b.total(l));
+    expect(sum, closeTo(30 + 14 - 14 + 250, 1e-9));
+    // A car that no longer drives costs nothing.
+    mario.drives = false;
+    expect(b.carsTotal, 0);
+    expect(b.carRefund(mario), 0);
+  });
+
+  test('Closing a budget writes rounded totals with their details', () {
+    final a = BudgetLine(athleteId: 'a', name: 'A', defaultAccommodation: 1, defaultEntryFee: 15);
+    final b = BudgetLine(athleteId: 'b', name: 'B', defaultAccommodation: 1, defaultEntryFee: 15);
+    final c = BudgetLine(athleteId: 'c', name: 'C', defaultAccommodation: 1, defaultEntryFee: 15);
+    final budget = Budget(lines: [a, b, c], accommodations: [
+      BudgetAccommodation(name: 'Hut', total: 100), // 33.333… each
+    ]);
+    final lines = budget.balanceLines();
+    expect(lines.map((l) => l['athlete']), ['a', 'b', 'c']);
+    expect(lines.first['amount'], 48.33);
+    final d = BudgetDetails.fromJson(lines.first['details'] as Map<String, dynamic>);
+    expect(d.entryFee, 15);
+    expect(d.accommodation, 33.33);
+    String euro(double v) => v.toStringAsFixed(0);
+    expect(d.describe(euro), ['Entry fee 15', 'Accommodation 33']);
+    // Old or missing details read as zeros.
+    expect(BudgetDetails.fromJson(null).describe(euro), isEmpty);
+  });
+});
 }
