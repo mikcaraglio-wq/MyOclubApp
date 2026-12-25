@@ -46,6 +46,11 @@ class Athlete {
 
   /// Home address, free text. Admins and the family only.
   final String? address;
+
+  /// Contact phone and email for the club (for a child, usually a parent's).
+  /// Not the login email. Admins and the family only.
+  final String? phone;
+  final String? email;
   final String? siCard;
   final DateTime? medicalCertExpiry;
   final String? category;
@@ -79,6 +84,8 @@ class Athlete {
     this.sex,
     this.federationNumber,
     this.address,
+    this.phone,
+    this.email,
     this.siCard,
     this.medicalCertExpiry,
     this.category,
@@ -111,6 +118,8 @@ class Athlete {
       sex: a['sex'] as String?,
       federationNumber: a['federation_number'] as String?,
       address: a['address'] as String?,
+      phone: a['phone'] as String?,
+      email: a['email'] as String?,
       siCard: a['si_card'] as String?,
       medicalCertExpiry: expiry == null ? null : DateTime.parse(expiry),
       category: a['category'] as String?,

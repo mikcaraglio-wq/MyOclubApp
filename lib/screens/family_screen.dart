@@ -5,13 +5,16 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import 'athlete_form_screen.dart';
 
 /// The people this account manages (itself and/or children), with their club
 /// balance and the family total. Profiles are created and edited by club
-/// admins; members can change only the SI card.
+/// admins; members can change only the SI card. Admins can edit the whole
+/// profile from here too.
 class FamilyScreen extends StatefulWidget {
   final String clubId;
-  const FamilyScreen({super.key, required this.clubId});
+  final bool isAdmin;
+  const FamilyScreen({super.key, required this.clubId, this.isAdmin = false});
 
   @override
   State<FamilyScreen> createState() => _FamilyScreenState();
@@ -78,6 +81,19 @@ class _FamilyScreenState extends State<FamilyScreen> {
     }
   }
 
+  /// Admins: the whole profile, as under Manage.
+  Future<void> _editProfile(Athlete a) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => AthleteFormScreen(
+        clubId: widget.clubId,
+        familyId: a.familyId!,
+        athlete: a,
+        role: a.familyRole,
+      ),
+    ));
+    if (saved == true && mounted) await _reload();
+  }
+
   Future<void> _loginLink(Athlete a) async {
     try {
       final token = await _repo.createProfileLink(a.id);
@@ -120,7 +136,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 _AthleteCard(
                   athlete: a,
                   onTap: () => _history(a),
-                  onSiCard: a.canEdit && a.participates
+                  onEdit: widget.isAdmin ? () => _editProfile(a) : null,
+                  // Admins change the SI card in the full profile.
+                  onSiCard: !widget.isAdmin && a.canEdit && a.participates
                       ? () => _changeSiCard(a)
                       : null,
                   onChildLogin: a.canEdit &&
@@ -343,9 +361,13 @@ class _AthleteCard extends StatelessWidget {
   final VoidCallback? onChildLogin;
   final VoidCallback? onTap;
 
+  /// Admins only: the whole profile.
+  final VoidCallback? onEdit;
+
   const _AthleteCard({
     required this.athlete,
     this.onTap,
+    this.onEdit,
     this.onSiCard,
     this.onChildLogin,
   });
@@ -361,6 +383,8 @@ class _AthleteCard extends StatelessWidget {
       if (a.siCard != null && a.siCard!.isNotEmpty) 'SI ${a.siCard}',
       if (a.federationNumber != null) 'FISO ${a.federationNumber}',
       if (a.address != null && a.address!.isNotEmpty) a.address!,
+      if (a.phone != null && a.phone!.isNotEmpty) 'Tel. ${a.phone}',
+      if (a.email != null && a.email!.isNotEmpty) a.email!,
       if (expiry != null)
         'Medical certificate until '
             '${expiry.day}/${expiry.month}/${expiry.year}',
@@ -384,11 +408,13 @@ class _AthleteCard extends StatelessWidget {
         ].join('\n')),
         isThreeLine: details.isNotEmpty,
         onTap: onTap,
-        trailing: (onSiCard == null && onChildLogin == null)
+        trailing: (onEdit == null && onSiCard == null && onChildLogin == null)
             ? null
             : PopupMenuButton<VoidCallback>(
                 onSelected: (action) => action(),
                 itemBuilder: (_) => [
+                  if (onEdit != null)
+                    PopupMenuItem(value: onEdit, child: const Text('Edit profile')),
                   if (onSiCard != null)
                     PopupMenuItem(
                         value: onSiCard, child: const Text('Change SI card')),

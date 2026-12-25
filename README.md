@@ -32,7 +32,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -289,6 +289,22 @@ Admins find the pending payments at the top of **Manage** (✓ approve, ✕
 reject). **Record a payment** adds a payment received directly, approved at
 once.
 
+## Reports (admins)
+
+Every report can be downloaded as **CSV** (opens directly in Excel: `;`
+between columns, `,` for decimals) and most can be printed: **Print / PDF**
+opens a printable page, and "Save as PDF" in the print dialog makes the PDF.
+Allow pop-ups for the site if the browser blocks the page.
+
+| Report | Where | What it contains |
+|---|---|---|
+| Registrations | Activity → **Registrations** (list icon) → download icon | Everyone registered (not the cancelled ones), by category: surname, name, year, sex, FISO card, SI card, category, notes and the form's answers. Use it for the club's FISO entries. |
+| Trip | Trip → download icon | One line per person, one column per race with their category, travel and accommodation with the club, notes. |
+| Balances | **Manage → Reports → Balances** | Everyone's balance family by family, and what is waiting for approval. |
+| Balance entries | **Manage → Reports → Balance entries** | Every fee, payment and expense of the club (CSV only), to filter in Excel. |
+
+Reports are made at the moment you tap, from the current data.
+
 ## Deleting (admins)
 
 Every delete asks for confirmation and cannot be undone.
@@ -323,6 +339,10 @@ Good to know:
   each balance and the family total. Each person belongs to one family.
 - Members can change only the **SI card** number, for themselves and their
   children (Family tab → **⋮**). Everything else is changed by an admin.
+- Admins can change every field of anyone's profile, before or after their
+  login is connected: **Manage → Find a person** (search by name), or
+  Manage → the family → tap the person. For their own family also **Family
+  tab → ⋮ → Edit profile**.
 - Parents can also create a child's login link: **⋮ → Give <name> a login**.
 - To move someone to another family, open their family and tap the **move**
   icon next to them: search the family (or someone in it), or create a new
@@ -352,6 +372,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0011_budgets.sql` | Budgets; car question in trips; FISO level of races | Use it together with the new app version. Set the **FISO level** of races imported before (Edit activity). |
 | `0012_budget_close_payments.sql` | Closing budgets, club balances and payments | Use it together with the new app version. Run `flutter pub get`. |
 | `0013_athlete_address.sql` | Home address on a person's profile (admins and family only) | Use it together with the new app version. |
+| `0014_athlete_contacts.sql` | Phone and email on a person's profile (admins and family only; not the login email) | Use it together with the new app version. |
 
 ## Open points
 

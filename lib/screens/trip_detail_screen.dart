@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
+import '../data/reports.dart';
 import '../data/repository.dart';
 import '../data/trip_models.dart';
 import '../ui/dates.dart';
 import '../ui/budget_result.dart';
 import '../ui/helpers.dart';
 import '../ui/person_picker.dart';
+import '../ui/report_export.dart';
 import 'activity_detail_screen.dart';
 import 'budget_screen.dart';
 import 'trip_editor_screen.dart';
@@ -182,6 +184,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             BudgetScreen(
                             clubId: widget.membership.clubId,
                             clubName: widget.membership.clubName, trip: t)))),
+              if (isAdmin)
+                ReportMenuButton(
+                  tooltip: 'Export the people on the trip',
+                  makeReport: () async => tripReport(
+                    t,
+                    await _repo.tripPeople(t.id!),
+                    await Repo.instance.clubPeopleById(widget.membership.clubId),
+                  ),
+                ),
               if (isAdmin)
                 IconButton(
                     tooltip: 'Edit trip',

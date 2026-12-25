@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/models.dart';
+import '../data/reports.dart';
 import '../data/repository.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/person_picker.dart';
+import '../ui/report_export.dart';
+import 'athlete_form_screen.dart';
 import 'family_detail_screen.dart';
 
 /// Admin tab: payments to approve, families (all profiles in the club),
@@ -60,6 +63,22 @@ class _ManageScreenState extends State<ManageScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+  }
+
+  /// Admin: any person's full profile, found by name, whatever their family
+  /// and whether or not their login is connected.
+  Future<void> _findPerson() async {
+    final person = await pickClubPerson(context, widget.clubId, title: 'Find a person');
+    if (person == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => AthleteFormScreen(
+        clubId: widget.clubId,
+        familyId: person.familyId!,
+        athlete: person,
+        role: person.familyRole,
+      ),
+    ));
+    if (mounted) await _reload();
   }
 
   /// Approve or reject a payment (or travel expense) reported by a member.
@@ -245,6 +264,12 @@ class _ManageScreenState extends State<ManageScreen> {
                   Expanded(
                       child: Text('Families (${families.length})',
                           style: text.titleMedium)),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.person_search),
+                    label: const Text('Find a person'),
+                    onPressed: _findPerson,
+                  ),
+                  const SizedBox(width: 8),
                   FilledButton.icon(
                     icon: const Icon(Icons.group_add),
                     label: const Text('New family'),
@@ -295,6 +320,38 @@ class _ManageScreenState extends State<ManageScreen> {
                           ],
                         ),
                 ),
+              const Divider(height: 32),
+              Text('Reports', style: text.titleMedium),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.account_balance_wallet),
+                title: const Text('Balances'),
+                subtitle: const Text('Everyone\'s balance, family by family'),
+                trailing: ReportMenuButton(
+                  tooltip: 'Export the balances',
+                  makeReport: () async => balancesReport(
+                    widget.clubName,
+                    await _repo.families(widget.clubId),
+                    await _repo.clubBalances(widget.clubId),
+                    now: DateTime.now(),
+                  ),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.receipt_long),
+                title: const Text('Balance entries'),
+                subtitle: const Text('Every fee, payment and expense, for Excel'),
+                trailing: ReportMenuButton(
+                  tooltip: 'Export the balance entries',
+                  csvOnly: true,
+                  makeReport: () async {
+                    final (entries, titles) = await _repo.clubLedger(widget.clubId);
+                    return movementsReport(widget.clubName, entries, titles,
+                        now: DateTime.now());
+                  },
+                ),
+              ),
               const Divider(height: 32),
               Text('Club', style: text.titleMedium),
               ListTile(

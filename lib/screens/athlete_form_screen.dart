@@ -32,6 +32,8 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   late final TextEditingController _birthYear;
   late final TextEditingController _federation;
   late final TextEditingController _address;
+  late final TextEditingController _phone;
+  late final TextEditingController _email;
   late final TextEditingController _siCard;
   late final TextEditingController _category;
   DateTime? _medicalExpiry;
@@ -53,6 +55,8 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     _birthYear = TextEditingController(text: a?.birthYear?.toString() ?? '');
     _federation = TextEditingController(text: a?.federationNumber ?? '');
     _address = TextEditingController(text: a?.address ?? '');
+    _phone = TextEditingController(text: a?.phone ?? '');
+    _email = TextEditingController(text: a?.email ?? '');
     _siCard = TextEditingController(text: a?.siCard ?? '');
     _category = TextEditingController(text: a?.category ?? '');
     _medicalExpiry = a?.medicalCertExpiry;
@@ -95,6 +99,8 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
         sex: _sex,
         federationNumber: _opt(_federation),
         address: _opt(_address),
+        phone: _opt(_phone),
+        email: _opt(_email)?.toLowerCase(),
         siCard: _opt(_siCard),
         medicalCertExpiry: _medicalExpiry,
         category: _opt(_category),
@@ -242,6 +248,25 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               controller: _address,
               decoration: const InputDecoration(labelText: 'Address'),
               textCapitalization: TextCapitalization.words,
+            ),
+            TextFormField(
+              controller: _phone,
+              decoration: const InputDecoration(labelText: 'Phone'),
+              keyboardType: TextInputType.phone,
+            ),
+            TextFormField(
+              controller: _email,
+              decoration: const InputDecoration(
+                  labelText: 'Email',
+                  helperText: 'For the club to write to; not the login email'),
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty || RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
+                  return null;
+                }
+                return 'Check the email';
+              },
             ),
             TextFormField(
               controller: _siCard,

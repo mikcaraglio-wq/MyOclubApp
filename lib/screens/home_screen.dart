@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final m = _m;
     final pages = <Widget>[
       ActivitiesScreen(membership: m),
-      FamilyScreen(clubId: m.clubId),
+      FamilyScreen(clubId: m.clubId, isAdmin: m.isAdmin),
       if (m.isAdmin)
         ManageScreen(
           clubId: m.clubId,

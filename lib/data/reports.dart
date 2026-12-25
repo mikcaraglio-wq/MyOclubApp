@@ -1,0 +1,195 @@
+import 'activity_models.dart';
+import 'models.dart';
+import 'trip_models.dart';
+
+/// A table to download as CSV or to print. Cells are text, numbers (amounts)
+/// or null (empty).
+class Report {
+  final String title;
+
+  /// One line under the title in the printed page (date, totals, …).
+  final String subtitle;
+  final List<String> header;
+  final List<List<Object?>> rows;
+
+  /// Print on a landscape page (wide tables).
+  final bool landscape;
+
+  const Report({
+    required this.title,
+    required this.header,
+    required this.rows,
+    this.subtitle = '',
+    this.landscape = false,
+  });
+
+  /// A file name made from the title: letters, digits and dashes only.
+  String fileName(String extension) {
+    final base = title
+        .toLowerCase()
+        .replaceAll(RegExp(r'[àáâä]'), 'a')
+        .replaceAll(RegExp(r'[èéêë]'), 'e')
+        .replaceAll(RegExp(r'[ìíîï]'), 'i')
+        .replaceAll(RegExp(r'[òóôö]'), 'o')
+        .replaceAll(RegExp(r'[ùúûü]'), 'u')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return '${base.isEmpty ? 'report' : base}.$extension';
+  }
+
+  /// CSV as Excel opens it in Italy: ";" between fields, "," for decimals,
+  /// Windows line ends. The caller adds the UTF-8 byte order mark.
+  String toCsv() {
+    String cell(Object? v) {
+      final s = switch (v) {
+        null => '',
+        double d => d.toStringAsFixed(2).replaceAll('.', ','),
+        _ => v.toString(),
+      };
+      return RegExp(r'[;"\r\n]').hasMatch(s) ? '"${s.replaceAll('"', '""')}"' : s;
+    }
+
+    return [header, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
+  }
+}
+
+/// The person's details that FISO entries need, in the column order used by
+/// every registration report.
+const _personHeader = ['Surname', 'Name', 'Year', 'Sex', 'FISO card', 'SI card'];
+
+List<Object?> _personCells(Athlete? a, {required String fallbackName, String? siCard}) => [
+      a?.lastName ?? fallbackName,
+      a?.firstName ?? '',
+      a?.birthYear?.toString(),
+      a?.sex,
+      a?.federationNumber,
+      (siCard?.isNotEmpty ?? false) ? siCard : a?.siCard,
+    ];
+
+int _byName(Athlete? a, Athlete? b, String an, String bn) {
+  final c = (a?.lastName ?? an).toLowerCase().compareTo((b?.lastName ?? bn).toLowerCase());
+  return c != 0 ? c : (a?.firstName ?? '').toLowerCase().compareTo((b?.firstName ?? '').toLowerCase());
+}
+
+/// Who is registered for an activity (not the cancelled ones), by category
+/// and surname, with the answers to the form.
+/// [people]: everyone in the club by id, for card numbers and birth year.
+Report activityReport(Activity activity, List<Question> questions,
+    List<Registration> registrations, Map<String, Athlete> people) {
+  final active = registrations.where((r) => r.isActive).toList()
+    ..sort((a, b) {
+      final c = (a.category ?? '~').compareTo(b.category ?? '~');
+      return c != 0
+          ? c
+          : _byName(people[a.athleteId], people[b.athleteId], a.athleteName ?? '',
+              b.athleteName ?? '');
+    });
+  return Report(
+    title: activity.title,
+    subtitle: '${_date(activity.startsAt)}'
+        '${activity.location == null ? '' : ' · ${activity.location}'}'
+        ' · ${active.length} registered',
+    landscape: true,
+    header: [..._personHeader, 'Category', 'Note', 'Direttivo note',
+        for (final q in questions) q.label],
+    rows: [
+      for (final r in active)
+        [
+          ..._personCells(people[r.athleteId],
+              fallbackName: r.athleteName ?? '?', siCard: r.siCard),
+          r.category == null ? null : categoryLabel(r.category!),
+          r.notes,
+          r.adminNote,
+          for (final q in questions)
+            r.answers.containsKey(q.id) ? answerText(q, r.answers[q.id]) : null,
+        ],
+    ],
+  );
+}
+
+/// Everyone on a trip: one column per race with their category (empty =
+/// not in that race), then travel, accommodation and notes.
+Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> people) {
+  final list = [...tripPeople]
+    ..sort((a, b) => _byName(people[a.athleteId], people[b.athleteId], a.name, b.name));
+  String yesNo(bool? v) => v == null ? '' : (v ? 'yes' : 'no');
+  return Report(
+    title: trip.title,
+    subtitle: [
+      if (trip.races.isNotEmpty) _date(trip.races.first.startsAt),
+      if (trip.location != null) trip.location!,
+      '${list.length} people',
+    ].join(' · '),
+    landscape: true,
+    header: [
+      ..._personHeader,
+      for (final r in trip.races) '${r.title} (${_date(r.startsAt)})',
+      'Travels with the club', 'Accommodation with the club', 'Note', 'Direttivo note',
+    ],
+    rows: [
+      for (final p in list)
+        [
+          ..._personCells(people[p.athleteId], fallbackName: p.name),
+          for (final r in trip.races)
+            p.races.containsKey(r.id)
+                ? (p.races[r.id] == null ? '✓' : categoryLabel(p.races[r.id]!))
+                : null,
+          yesNo(p.travelsWithClub),
+          yesNo(p.accommodationWithClub),
+          p.notes,
+          p.adminNote,
+        ],
+    ],
+  );
+}
+
+/// Every person's balance, family by family. Amount > 0: owes the club.
+/// [balances]: athlete id → (approved balance, pending).
+Report balancesReport(String clubName, List<Family> families,
+    Map<String, (double, double)> balances, {required DateTime now}) {
+  var total = 0.0;
+  final rows = <List<Object?>>[];
+  for (final f in families) {
+    for (final a in f.people) {
+      final (balance, pending) = balances[a.id] ?? (0.0, 0.0);
+      total += balance;
+      rows.add([f.name, a.lastName, a.firstName, balance, pending == 0 ? null : pending]);
+    }
+  }
+  return Report(
+    title: '$clubName – balances',
+    subtitle: '${_date(now)} · amounts in € · > 0 owes the club, < 0 credit · '
+        'total ${total.toStringAsFixed(2)}',
+    header: ['Family', 'Surname', 'Name', 'Balance', 'Waiting for approval'],
+    rows: rows,
+  );
+}
+
+/// All entries of the club balance, oldest first. [entries] carry the
+/// person's name; [titles] maps activity and trip ids to their titles.
+Report movementsReport(String clubName, List<LedgerEntry> entries,
+    Map<String, String> titles, {required DateTime now}) {
+  const statuses = {'approved': 'approved', 'pending': 'waiting', 'rejected': 'rejected'};
+  final list = [...entries]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  return Report(
+    title: '$clubName – balance entries',
+    subtitle: '${_date(now)} · amounts in € · > 0 owed to the club, < 0 paid or credit',
+    landscape: true,
+    header: ['Date', 'Person', 'Kind', 'Activity / trip', 'Description', 'Amount', 'Status'],
+    rows: [
+      for (final e in list)
+        [
+          _date(e.createdAt.toLocal()),
+          e.athleteName,
+          ledgerKinds[e.kind] ?? e.kind,
+          titles[e.tripId] ?? titles[e.activityId],
+          e.description,
+          e.amount,
+          statuses[e.status] ?? e.status,
+        ],
+    ],
+  );
+}
+
+String _date(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';

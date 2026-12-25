@@ -89,6 +89,10 @@ class Repo {
     return rows.map(Athlete.fromRow).toList();
   }
 
+  /// Admin only: everyone in the club by id (for reports).
+  Future<Map<String, Athlete>> clubPeopleById(String clubId) async =>
+      {for (final a in await clubPeople(clubId)) a.id: a};
+
   /// Admin only: adds a person to a family, or changes one when [id] is set.
   Future<void> saveAthlete({
     String? id,
@@ -102,6 +106,8 @@ class Repo {
     String? sex,
     String? federationNumber,
     String? address,
+    String? phone,
+    String? email,
     String? siCard,
     DateTime? medicalCertExpiry,
     String? category,
@@ -116,6 +122,8 @@ class Repo {
       'sex': sex,
       'federation_number': federationNumber,
       'address': address,
+      'phone': phone,
+      'email': email,
       'si_card': siCard,
       'medical_cert_expiry': _date(medicalCertExpiry),
       'category': category,
@@ -239,6 +247,36 @@ class Repo {
     q = tripId != null ? q.eq('trip_id', tripId) : q.eq('activity_id', activityId!);
     final rows = await q;
     return rows.map(LedgerEntry.fromRow).toList();
+  }
+
+  /// Admin only: every person's balance, athlete id → (approved, pending).
+  Future<Map<String, (double, double)>> clubBalances(String clubId) async {
+    final rows = await _db.from('athlete_balances').select().eq('club_id', clubId);
+    double n(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+    return {
+      for (final r in rows)
+        r['athlete_id'] as String: (n(r['balance']), n(r['pending'])),
+    };
+  }
+
+  /// Admin only: every entry of the club balance with the person's name, and
+  /// the titles of the activities and trips they belong to (id → title).
+  Future<(List<LedgerEntry>, Map<String, String>)> clubLedger(String clubId) async {
+    final rows = await _db
+        .from('ledger_entries')
+        .select('*, athletes(first_name, last_name), '
+            'activities!ledger_entries_activity_id_fkey(title), '
+            'trips!ledger_entries_trip_id_fkey(title)')
+        .eq('club_id', clubId)
+        .order('created_at');
+    final titles = <String, String>{};
+    for (final r in rows) {
+      final act = r['activities'] as Map<String, dynamic>?;
+      final trip = r['trips'] as Map<String, dynamic>?;
+      if (act != null) titles[r['activity_id'] as String] = act['title'] as String;
+      if (trip != null) titles[r['trip_id'] as String] = trip['title'] as String;
+    }
+    return (rows.map(LedgerEntry.fromRow).toList(), titles);
   }
 
   /// "I've paid": a pending payment for each person (amount > 0 = paid),

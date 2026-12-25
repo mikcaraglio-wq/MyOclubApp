@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
+import '../data/reports.dart';
+import '../data/repository.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import '../ui/report_export.dart';
 
 /// Admin: everyone registered for an activity, with answers and a summary.
 class AdminRegistrationsScreen extends StatefulWidget {
@@ -58,7 +61,21 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text('Registrations · ${widget.activity.title}')),
+      appBar: AppBar(
+        title: Text('Registrations · ${widget.activity.title}'),
+        actions: [
+          // Fresh data at the moment of the export, with card numbers.
+          ReportMenuButton(
+            tooltip: 'Export the registrations',
+            makeReport: () async => activityReport(
+              widget.activity,
+              widget.questions,
+              await ActivityRepo.instance.allRegistrations(widget.activity.id!),
+              await Repo.instance.clubPeopleById(widget.activity.clubId),
+            ),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<Registration>>(
         future: _data,
         builder: (context, snap) {
