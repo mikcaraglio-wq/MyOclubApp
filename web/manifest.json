@@ -1,11 +1,11 @@
 {
-    "name": "myoclub_app",
-    "short_name": "myoclub_app",
+    "name": "MyOclub",
+    "short_name": "MyOclub",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Club app for orienteering clubs: activities, registrations and families.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
