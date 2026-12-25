@@ -3,19 +3,24 @@
 An app for orienteering clubs: activities, registrations, family accounts and
 the club balance. It's built with Flutter (installable web app) and Supabase.
 
-**Status: step 2 of 5.**
+**Status: step 4 of 5 (reports done), first test with a few club members.**
 - Step 1: login, clubs, families and profiles created by the admin, personal
-  login links, athlete profiles with their balance.
+  login links, athlete profiles (address, phone, email) with their balance.
 - Step 2: activities with a custom registration form (defaults, conditional
   questions, summary counts), registration and cancellation with deadlines
   and capacity, "who's coming", admin list of registrations with a summary.
   Competitions have FISO categories that depend on sex and age, default
   registration dates, and an import from the FISO calendar. **Trips** group
   several races of one journey. Admins can register anyone in the club.
-- Next, step 3: payments and the club balance, worked out from the real totals
-  after the activity (entry fees, shared travel and accommodation costs,
-  late-cancellation charges, waivers, "I've paid", travel expenses, admin
-  approval). The app asks for no expected costs in advance.
+- Step 3: payments and the club balance, worked out from the real totals
+  after the activity: budgets with entry fees, shared travel and accommodation
+  costs, cars, late-cancellation charges and waivers; closing a budget writes
+  the amounts to the balance; "I've paid" and travel expenses with admin
+  approval; printable budget. The app asks for no expected costs in advance.
+- Step 4, done so far: reports as CSV (Excel) and PDF – registrations of an
+  activity or trip (for the FISO entries), balances, balance entries.
+- Next in step 4: standalone polls, push notifications and reminders.
+- Step 5: pilot with the club (started), then open to other clubs.
 
 See [Open points](#open-points) for what is still undecided.
 
@@ -121,7 +126,7 @@ Make login links from the published app, not from localhost.
 
 - Admins tap **New activity** on the Activities tab. Set the dates,
   deadlines, maximum participants and the registration form. There are no
-  costs to enter: the budget is worked out afterwards (step 3).
+  costs to enter: the budget is worked out afterwards (see Budget).
 - Save it as **Draft** while you prepare it (members can't see it), then
   set the status to **Open for registration**.
 - For a competition, choose **Kind of race** and **Format**: this fills in the
@@ -135,7 +140,7 @@ Make login links from the published app, not from localhost.
 - Members open the activity and tap **Register** next to each athlete in
   their family. Before *Free cancellation until* a cancellation is free.
   After it, the registration is marked *cancelled late* and will be charged
-  (from step 3).
+  (see Budget).
 - Admins see everyone's answers and the summary with the **list** icon at
   the top of the activity. With **Register someone else** they register anyone
   in the club, e.g. a member without the app. People from outside the club are
@@ -378,8 +383,14 @@ Run the files you haven't run yet, in order, then restart the app.
 
 - **2027 rules:** check the categories when FISO publishes them.
 - **Elite:** decide how to handle the 40 Lista Base points.
-- **Regional races:** the import leaves out level 1 and 2. Piemonte, Liguria and
-  Lombardia are the regions of interest.
+- **Forgot password:** the reset email signs the person in, but the app does not
+  yet ask for a new password. Needed before the pilot.
+- **Emails:** set up SMTP in Supabase and turn **Confirm email** back on before
+  the pilot.
+- **Make admin in advance:** today a person can be made admin only after their
+  login is connected.
+- **Icons per club:** the app icon is the Oricuneo logo for every club; when
+  other clubs join, a neutral icon plus each club's logo inside the app.
 - **Camps, events and other activities:** rules for their default dates.
 - **Families:** a person belongs to one family, and every parent in it sees every
   child in it. Separated parents with children from new partners don't fit yet.
@@ -397,8 +408,14 @@ lib/data/              models and all database calls
                        (activity_* = activities, forms, registrations;
                        trip_models = trips; fiso_calendar = reads the FISO csv)
 lib/screens/           one file per screen
-lib/ui/                dialogs, error messages, dates, formatting
+                       (reports = what each CSV/PDF report contains)
+lib/ui/                dialogs, error messages, dates, formatting,
+                       report_export = CSV download and printable page
 test/                  automated tests
+web/                   app name, icons (web/icons) and install settings
+.github/workflows/     publish-web.yml: tests, builds and publishes on GitHub Pages
+supabase/private/      one-off scripts with real member data: git-ignored,
+                       never commit
 ```
 
 ## Security notes

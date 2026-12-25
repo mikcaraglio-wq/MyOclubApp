@@ -57,8 +57,11 @@ sum of `approved` entries. Members may only insert `pending` entries of kind
   name, category (races of a trip) and the public note; the Direttivo note and,
   for trips, travel/accommodation only to admins.
 - No expected costs: the budget is worked out from real totals afterwards.
-- Athlete details (federation number, medical certificate, balance) are visible
-  to admins and to the athlete's own family only.
+- Athlete details (federation number, address, phone, email, medical
+  certificate, balance) are visible to admins and to the athlete's own family
+  only. Admins can edit every field, before and after the login is connected.
+- One-off scripts with real member data go in `supabase/private/`
+  (git-ignored), never in `supabase/migrations/`: the repo is public.
 - Children under 14: the parent creates the profile (Italian privacy law).
 
 ## Code layout
@@ -70,9 +73,10 @@ sum of `approved` entries. Members may only insert `pending` entries of kind
 ## Roadmap
 1. Done – login, clubs, invite codes, families, athlete profiles
 2. Done – activities, custom forms, registration, cancellation, who's coming
-3. Payments and club balance
-4. PDF/CSV reports, standalone polls, push notifications and reminders
-5. Pilot with the club, then open to other clubs
+3. Done – payments and club balance (budgets, closing, "I've paid", approval)
+4. In progress – PDF/CSV reports done; next standalone polls, push
+   notifications and reminders
+5. Pilot with the club (first test started), then open to other clubs
 
 ## Working agreements
 - The owner reviews and maintains the code: keep it simple and commented.
