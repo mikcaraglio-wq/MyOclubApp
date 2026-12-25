@@ -14,6 +14,10 @@ class Membership {
 
   bool get isAdmin => role == 'admin';
 
+  /// The same membership with a new club name (after a rename).
+  Membership withClubName(String name) =>
+      Membership(clubId: clubId, clubName: name, role: role);
+
   factory Membership.fromRow(Map<String, dynamic> row) {
     final club = row['clubs'] as Map<String, dynamic>;
     return Membership(
@@ -39,6 +43,9 @@ class Athlete {
   /// 'M' or 'W', as in the race categories; needed to propose a category.
   final String? sex;
   final String? federationNumber;
+
+  /// Home address, free text. Admins and the family only.
+  final String? address;
   final String? siCard;
   final DateTime? medicalCertExpiry;
   final String? category;
@@ -71,6 +78,7 @@ class Athlete {
     this.birthYear,
     this.sex,
     this.federationNumber,
+    this.address,
     this.siCard,
     this.medicalCertExpiry,
     this.category,
@@ -102,6 +110,7 @@ class Athlete {
       birthYear: a['birth_year'] as int?,
       sex: a['sex'] as String?,
       federationNumber: a['federation_number'] as String?,
+      address: a['address'] as String?,
       siCard: a['si_card'] as String?,
       medicalCertExpiry: expiry == null ? null : DateTime.parse(expiry),
       category: a['category'] as String?,

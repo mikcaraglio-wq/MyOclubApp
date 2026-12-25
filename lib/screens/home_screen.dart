@@ -18,13 +18,21 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
+  /// Kept in state so a rename from the Manage tab shows up everywhere.
+  late Membership _m = widget.membership;
+
   @override
   Widget build(BuildContext context) {
-    final m = widget.membership;
+    final m = _m;
     final pages = <Widget>[
       ActivitiesScreen(membership: m),
       FamilyScreen(clubId: m.clubId),
-      if (m.isAdmin) ManageScreen(clubId: m.clubId, clubName: m.clubName),
+      if (m.isAdmin)
+        ManageScreen(
+          clubId: m.clubId,
+          clubName: m.clubName,
+          onRenamed: (name) => setState(() => _m = m.withClubName(name)),
+        ),
     ];
     return Scaffold(
       appBar: AppBar(

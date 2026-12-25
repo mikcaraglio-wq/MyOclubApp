@@ -28,3 +28,6 @@ Thumbs.db
 exports/
 *.csv
 *.pdf
+
+# --- One-off imports with real member data (never commit) ---
+supabase/private/

@@ -7,8 +7,10 @@ import '../data/fiso_calendar.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 
-/// Admin: creates draft activities from the FISO calendar file. Only foot
-/// orienteering races of level 3 (national) and above are listed.
+/// Admin: creates draft activities from the FISO calendar file. Every foot
+/// orienteering (C-O) race in the file is listed, whatever its level: the
+/// filters chosen on fiso.it (levels, region, year) decide what is in it.
+/// Several files can be imported one after the other.
 class FisoImportScreen extends StatefulWidget {
   final String clubId;
   const FisoImportScreen({super.key, required this.clubId});
@@ -18,8 +20,6 @@ class FisoImportScreen extends StatefulWidget {
 }
 
 class _FisoImportScreenState extends State<FisoImportScreen> {
-  static const _minLevel = 3;
-
   final _repo = ActivityRepo.instance;
   List<FisoRace>? _races;
   Map<String, DateTime> _imported = {};
@@ -34,7 +34,7 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
     setState(() => _busy = true);
     try {
       final races = parseFisoCalendar(decodeFisoFile(await file.readAsBytes()))
-          .where((r) => r.discipline == 'CO' && (r.level ?? 0) >= _minLevel)
+          .where((r) => r.discipline == 'CO')
           .toList();
       final imported = await _repo.importedRaces(widget.clubId);
       if (!mounted) return;
@@ -93,6 +93,7 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
           'Change it in the activity.';
     }
     final race = [
+      r.level == null ? 'No level' : 'Level ${r.level}',
       raceKinds[r.kind]!,
       raceFormats[r.format] ?? 'format not recognised: set it in the draft',
     ].join(' · ');
@@ -122,9 +123,12 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
         children: [
           const SelectableText(
             '1. Open https://www.fiso.it/gare\n'
-            '2. Filter: C-O, 3° and 4° livello, and the year; tap Applica\n'
+            '2. Filter: C-O, the year and the levels you want (e.g. 3° and '
+            '4° livello, or 1° and 2° for your region); tap Applica\n'
             '3. Tap "Scarica in formato csv"\n'
-            '4. Choose the downloaded file here',
+            '4. Choose the downloaded file here. For other levels or regions, '
+            'download another file and import it too: races already imported '
+            'are skipped.',
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -136,7 +140,7 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
           if (races != null) ...[
             const SizedBox(height: 12),
             if (races.isEmpty)
-              const Text('The file has no C-O races of level 3 or above.'),
+              const Text('The file has no C-O races.'),
             for (final r in races) _tile(r),
             const SizedBox(height: 12),
             FilledButton(

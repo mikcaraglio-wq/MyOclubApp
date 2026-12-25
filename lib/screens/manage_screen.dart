@@ -9,11 +9,19 @@ import '../ui/person_picker.dart';
 import 'family_detail_screen.dart';
 
 /// Admin tab: payments to approve, families (all profiles in the club),
-/// member roles, and deleting the club.
+/// member roles, renaming and deleting the club.
 class ManageScreen extends StatefulWidget {
   final String clubId;
   final String clubName;
-  const ManageScreen({super.key, required this.clubId, required this.clubName});
+
+  /// Called with the new name after the club was renamed.
+  final ValueChanged<String> onRenamed;
+
+  const ManageScreen(
+      {super.key,
+      required this.clubId,
+      required this.clubName,
+      required this.onRenamed});
 
   @override
   State<ManageScreen> createState() => _ManageScreenState();
@@ -129,6 +137,23 @@ class _ManageScreenState extends State<ManageScreen> {
     try {
       await _repo.removeClubMember(widget.clubId, m.accountId);
       _reload();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _renameClub() async {
+    final name = await askText(context,
+        title: 'Rename the club',
+        label: 'Club name',
+        initial: widget.clubName,
+        confirm: 'Save');
+    if (name == null || name.isEmpty || name == widget.clubName || !mounted) {
+      return;
+    }
+    try {
+      await _repo.renameClub(widget.clubId, name);
+      widget.onRenamed(name);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -270,6 +295,15 @@ class _ManageScreenState extends State<ManageScreen> {
                           ],
                         ),
                 ),
+              const Divider(height: 32),
+              Text('Club', style: text.titleMedium),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.edit),
+                title: Text(widget.clubName),
+                subtitle: const Text('Rename the club'),
+                onTap: _renameClub,
+              ),
               const Divider(height: 32),
               Text('Delete the club', style: text.titleMedium),
               const Text('Deletes the club with all its people, families, '

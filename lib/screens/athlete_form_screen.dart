@@ -31,6 +31,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   late final TextEditingController _last;
   late final TextEditingController _birthYear;
   late final TextEditingController _federation;
+  late final TextEditingController _address;
   late final TextEditingController _siCard;
   late final TextEditingController _category;
   DateTime? _medicalExpiry;
@@ -51,6 +52,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     _last = TextEditingController(text: a?.lastName ?? '');
     _birthYear = TextEditingController(text: a?.birthYear?.toString() ?? '');
     _federation = TextEditingController(text: a?.federationNumber ?? '');
+    _address = TextEditingController(text: a?.address ?? '');
     _siCard = TextEditingController(text: a?.siCard ?? '');
     _category = TextEditingController(text: a?.category ?? '');
     _medicalExpiry = a?.medicalCertExpiry;
@@ -92,6 +94,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
         birthYear: birthYear,
         sex: _sex,
         federationNumber: _opt(_federation),
+        address: _opt(_address),
         siCard: _opt(_siCard),
         medicalCertExpiry: _medicalExpiry,
         category: _opt(_category),
@@ -234,6 +237,11 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               controller: _federation,
               decoration:
                   const InputDecoration(labelText: 'Federation number (FISO)'),
+            ),
+            TextFormField(
+              controller: _address,
+              decoration: const InputDecoration(labelText: 'Address'),
+              textCapitalization: TextCapitalization.words,
             ),
             TextFormField(
               controller: _siCard,

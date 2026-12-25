@@ -32,7 +32,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -73,6 +73,31 @@ flutter run -d chrome --web-port 3000 --dart-define-from-file=env.json
 ```
 
 Run the automated tests with `flutter test`.
+
+## Publish the app (GitHub Pages)
+
+Members need the app online: login links use the address the app runs at.
+The workflow `.github/workflows/publish-web.yml` runs the tests, builds the app
+and publishes it at `https://<github-user>.github.io/MyOclubApp/` on every push
+to `main`. If a test fails, nothing is published.
+
+One-time setup:
+
+1. On GitHub: **Settings → Secrets and variables → Actions → Variables → New
+   repository variable**: add `SUPABASE_URL` and `SUPABASE_ANON_KEY` with the
+   same values as in `env.json` (the public anon key only, never service_role).
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Push to `main` (or **Actions → Publish web app → Run workflow**). The
+   address appears in the run and under Settings → Pages.
+4. In Supabase, **Authentication → URL Configuration**: set **Site URL** to the
+   published address and add it to **Redirect URLs** followed by `/**`. Keep
+   the `http://localhost:3000/**` entry for working on your computer.
+5. Emails: Supabase's built-in sender only reaches members of your Supabase
+   team, a few per hour. For a small test turn off **Confirm email**; before the
+   pilot set up your own SMTP (**Authentication → Emails → SMTP Settings**) and
+   turn it back on.
+
+Make login links from the published app, not from localhost.
 
 ## Create your club (first time only)
 
@@ -142,10 +167,12 @@ categories.
 
 ### Import races from FISO
 
-1. On [fiso.it/gare](https://www.fiso.it/gare) filter by C-O, 3° and 4° livello
-   and the year, tap **Applica**, then **Scarica in formato csv**.
+1. On [fiso.it/gare](https://www.fiso.it/gare) filter by C-O, the year and the
+   levels you want (e.g. 3° and 4° livello; or 1° and 2° livello with your
+   region), tap **Applica**, then **Scarica in formato csv**.
 2. In the app, admins open **Activities → Import FISO calendar** and choose the
-   file. Only C-O races of level 3 and above are listed.
+   file. Every C-O race in it is listed, with its level. To add races with
+   other filters, download another file and import it as well.
 3. Check the list and create the drafts. Races already imported are skipped,
    and the app says so if FISO has changed their date. Cancelled races and rows
    without a FISO number can't be imported.
@@ -297,10 +324,15 @@ Good to know:
 - Members can change only the **SI card** number, for themselves and their
   children (Family tab → **⋮**). Everything else is changed by an admin.
 - Parents can also create a child's login link: **⋮ → Give <name> a login**.
+- To move someone to another family, open their family and tap the **move**
+  icon next to them: search the family (or someone in it), or create a new
+  one. Parents' access to the children follows automatically. If the old
+  family is left empty, the app offers to delete it.
 - If the wrong person used a link, open the family and tap **Disconnect
   login**, then send a new link.
 - To make someone an admin, they connect first. Then use **Manage → Make
   admin**.
+- To rename the club, an admin uses **Manage → Club** and taps the name.
 
 ## Updating an existing installation
 
@@ -319,6 +351,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0010_deletions.sql` | Admins delete people, logins and the club | Use it together with the new app version. |
 | `0011_budgets.sql` | Budgets; car question in trips; FISO level of races | Use it together with the new app version. Set the **FISO level** of races imported before (Edit activity). |
 | `0012_budget_close_payments.sql` | Closing budgets, club balances and payments | Use it together with the new app version. Run `flutter pub get`. |
+| `0013_athlete_address.sql` | Home address on a person's profile (admins and family only) | Use it together with the new app version. |
 
 ## Open points
 
@@ -329,7 +362,6 @@ Run the files you haven't run yet, in order, then restart the app.
 - **Camps, events and other activities:** rules for their default dates.
 - **Families:** a person belongs to one family, and every parent in it sees every
   child in it. Separated parents with children from new partners don't fit yet.
-- **Publishing:** the app must be online before login links work for members.
 - **2027 entry fees:** check them when FISO publishes the 2027 rules.
 - **Trips:** questions of their own (like the activity form) are not possible
   yet; the races' own form questions are not asked in a trip.

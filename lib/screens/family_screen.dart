@@ -360,6 +360,7 @@ class _AthleteCard extends StatelessWidget {
       if (a.category != null && a.category!.isNotEmpty) a.category!,
       if (a.siCard != null && a.siCard!.isNotEmpty) 'SI ${a.siCard}',
       if (a.federationNumber != null) 'FISO ${a.federationNumber}',
+      if (a.address != null && a.address!.isNotEmpty) a.address!,
       if (expiry != null)
         'Medical certificate until '
             '${expiry.day}/${expiry.month}/${expiry.year}',

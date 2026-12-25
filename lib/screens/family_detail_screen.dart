@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../ui/family_picker.dart';
 import '../ui/helpers.dart';
 import 'athlete_form_screen.dart';
 
@@ -76,6 +77,33 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
     if (saved == true && mounted) await _run(() async {});
   }
 
+  /// Moves [p] to another (or a new) family. If this family is left empty,
+  /// offers to delete it.
+  Future<void> _move(Family from, Athlete p) async {
+    final to = await pickFamily(context, widget.clubId, p);
+    if (to == null || !mounted) return;
+    try {
+      await _repo.moveToFamily(p.id, to);
+    } catch (e) {
+      if (mounted) showError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    if (from.people.length > 1) {
+      await _reload();
+      return;
+    }
+    final delete = await confirmDelete(context,
+        title: 'Delete the family ${from.name}?',
+        message: '${p.fullName} was the last person in it.');
+    try {
+      if (delete) await _repo.deleteFamily(from.id);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   Future<void> _createLink(Athlete p) => _run(() async {
         final token = await _repo.createProfileLink(p.id);
         if (mounted) await showLoginLink(context, p.fullName, token);
@@ -103,7 +131,7 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
     if (ok == true) await _run(() => _repo.disconnectLogin(p.id));
   }
 
-  Widget _personTile(Athlete p) {
+  Widget _personTile(Family family, Athlete p) {
     final connected = p.login == LoginStatus.connected;
     final status = switch (p.login) {
       LoginStatus.connected => 'Login connected',
@@ -122,19 +150,29 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
             'sex or birth year missing',
         ].join(' · ')),
         onTap: () => _openForm(person: p),
-        trailing: connected
-            ? IconButton(
-                tooltip: 'Disconnect login',
-                icon: const Icon(Icons.link_off),
-                onPressed: () => _disconnect(p),
-              )
-            : IconButton(
-                tooltip: p.login == LoginStatus.linkSent
-                    ? 'Create a new login link'
-                    : 'Create login link',
-                icon: const Icon(Icons.add_link),
-                onPressed: () => _createLink(p),
-              ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Move to another family',
+              icon: const Icon(Icons.drive_file_move_outline),
+              onPressed: () => _move(family, p),
+            ),
+            connected
+                ? IconButton(
+                    tooltip: 'Disconnect login',
+                    icon: const Icon(Icons.link_off),
+                    onPressed: () => _disconnect(p),
+                  )
+                : IconButton(
+                    tooltip: p.login == LoginStatus.linkSent
+                        ? 'Create a new login link'
+                        : 'Create login link',
+                    icon: const Icon(Icons.add_link),
+                    onPressed: () => _createLink(p),
+                  ),
+          ],
+        ),
       ),
     );
   }
@@ -177,7 +215,7 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                               'Parents can see and register every child in '
                               'this family once their login is connected.'),
                           const SizedBox(height: 8),
-                          for (final p in family.people) _personTile(p),
+                          for (final p in family.people) _personTile(family, p),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,

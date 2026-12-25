@@ -1,0 +1,73 @@
+# Builds the web app and publishes it on GitHub Pages at
+#   https://<github-user>.github.io/<repo-name>/
+# on every push to main (or by hand: Actions → Publish web app → Run workflow).
+#
+# The connection settings come from the repository's Actions *variables*
+# SUPABASE_URL and SUPABASE_ANON_KEY (Settings → Secrets and variables →
+# Actions → Variables). Only the public anon/publishable key: never the
+# service_role key. env.json stays out of the repository.
+
+name: Publish web app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publish at a time; a newer push replaces one still running.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3 # the version used on the developer machine
+
+      - run: flutter pub get
+
+      # Nothing is published if a test fails.
+      - run: flutter test
+
+      - name: Write env.json from the repository variables
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Set the Actions variables SUPABASE_URL and SUPABASE_ANON_KEY first."
+            exit 1
+          fi
+          jq -n --arg url "$SUPABASE_URL" --arg key "$SUPABASE_ANON_KEY" \
+            '{SUPABASE_URL: $url, SUPABASE_ANON_KEY: $key}' > env.json
+
+      # The app lives under /<repo-name>/ on GitHub Pages.
+      - run: >
+          flutter build web --release
+          --base-href /${{ github.event.repository.name }}/
+          --dart-define-from-file=env.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

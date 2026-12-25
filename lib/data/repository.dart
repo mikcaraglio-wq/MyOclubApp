@@ -35,6 +35,15 @@ class Repo {
   Future<void> createClub(String name, String slug) =>
       _db.rpc('create_club', params: {'p_name': name, 'p_slug': slug});
 
+  /// Renames the club. Only admins may (RLS policy clubs_update). Asking the
+  /// row back makes a refused update fail loudly instead of doing nothing.
+  Future<void> renameClub(String clubId, String name) => _db
+      .from('clubs')
+      .update({'name': name})
+      .eq('id', clubId)
+      .select('id')
+      .single();
+
   // ---- Athletes ----------------------------------------------------------
 
   Future<List<Athlete>> myAthletes(String clubId) async {
@@ -92,6 +101,7 @@ class Repo {
     int? birthYear,
     String? sex,
     String? federationNumber,
+    String? address,
     String? siCard,
     DateTime? medicalCertExpiry,
     String? category,
@@ -105,6 +115,7 @@ class Repo {
       'birth_year': birthYear,
       'sex': sex,
       'federation_number': federationNumber,
+      'address': address,
       'si_card': siCard,
       'medical_cert_expiry': _date(medicalCertExpiry),
       'category': category,
@@ -176,6 +187,15 @@ class Repo {
 
   Future<void> renameFamily(String familyId, String name) =>
       _db.from('families').update({'name': name}).eq('id', familyId);
+
+  /// Admin only: moves a person to another family. Parents' access to the
+  /// children follows by itself (trigger athletes_family_update).
+  Future<void> moveToFamily(String athleteId, String familyId) => _db
+      .from('athletes')
+      .update({'family_id': familyId})
+      .eq('id', athleteId)
+      .select('id')
+      .single();
 
   Future<List<ClubMember>> clubMembers(String clubId) async {
     final rows = await _db
