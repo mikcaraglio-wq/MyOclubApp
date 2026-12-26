@@ -436,9 +436,10 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                   if (!inTrip)
                   TextFormField(
                     controller: _capacity,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Maximum participants', hintText: 'Empty = no limit',
-                        helperText: "People just coming along don't count"),
+                        helperText:
+                            _a.isEvent ? null : "People just coming along don't count"),
                     keyboardType: TextInputType.number,
                     validator: (v) => (v != null && v.trim().isNotEmpty &&
                             (int.tryParse(v.trim()) ?? 0) <= 0)
@@ -455,7 +456,9 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                       onPressed: () => setState(() => _questions.add(Question())),
                     ),
                   ]),
-                  const Text('Category, SI card and notes are always asked.'),
+                  Text(_a.isEvent
+                      ? 'Taking part (yes or no) and notes are always asked.'
+                      : 'Category, SI card and notes are always asked.'),
                   TravelQuestionSwitches(
                     travel: _a.askTravel,
                     accommodation: _a.askAccommodation,

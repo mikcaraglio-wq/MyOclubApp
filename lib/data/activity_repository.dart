@@ -164,6 +164,11 @@ class ActivityRepo {
         ...travel.toParams(),
       });
 
+  /// "No" to an event, also after a "yes" (then it is a cancellation).
+  Future<void> declineEvent(String activityId, String athleteId) =>
+      _db.rpc('decline_event',
+          params: {'p_activity': activityId, 'p_athlete': athleteId});
+
   /// Returns the new status: 'cancelled' or 'cancelled_late'.
   Future<String> cancel(String registrationId) async {
     final status = await _db

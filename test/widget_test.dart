@@ -352,6 +352,28 @@ void main() {
     expect(find.text('SI card'), findsOneWidget);
   });
 
+  testWidgets('An event asks only yes or no', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: RegistrationFormScreen(
+      clubName: 'Club',
+      activity: Activity(
+          clubId: 'c', title: 'Dinner', type: 'event', startsAt: DateTime(2027, 3, 1)),
+      athlete: const Athlete(
+          id: 'p', clubId: 'c', firstName: 'A', lastName: 'B', participates: false),
+      questions: [Question(label: 'Vegetarian?')],
+    )));
+    for (final t in ['Category *', 'SI card', 'Just coming along']) {
+      expect(find.text(t), findsNothing);
+    }
+    expect(find.text('Taking part?'), findsOneWidget);
+    expect(find.text('Vegetarian?'), findsOneWidget);
+    await tester.tap(find.text('No').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Vegetarian?'), findsNothing); // nothing else to ask
+    expect(find.text('Note'), findsNothing);
+    expect(find.text('Save'), findsOneWidget);
+  });
+
   testWidgets('Car questions appear only when they apply', (tester) async {
     final f = TravelForm(asksTravel: true, asksAccommodation: false, isParent: true);
     await tester.pumpWidget(MaterialApp(

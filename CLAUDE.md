@@ -47,6 +47,7 @@ budget_accommodations ·
 questions(default_value, show_if) · polls · poll_responses · answers ·
 registrations(status registered/cancelled/cancelled_late/attended/no_show,
 coming_along = without taking part: no category, not in the capacity;
+type event: only yes/no, "no" = cancelled, see decline_event;
 notes, admin_note, same travel columns as trip_participants) · ledger_entries(trip_id, budget_id) · notifications · push_tokens · audit_log ·
 view athlete_balances.
 

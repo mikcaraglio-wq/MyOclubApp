@@ -116,15 +116,18 @@ Report activityReport(Activity activity, List<Question> questions,
           : _byName(people[a.athleteId], people[b.athleteId], a.athleteName ?? '',
               b.athleteName ?? '');
     });
+  final event = activity.isEvent;
   final along = active.where((r) => r.comingAlong).length;
   return Report(
     title: activity.title,
     subtitle: '${_date(activity.startsAt)}'
         '${activity.location == null ? '' : ' · ${activity.location}'}'
-        ' · ${active.length - along} registered'
+        ' · ${active.length - along} ${event ? 'taking part' : 'registered'}'
         '${along == 0 ? '' : ' · $along just coming along'}',
     landscape: true,
-    header: [..._personHeader, 'Category',
+    // An event has no SI card and no category.
+    header: [
+        if (event) ..._personHeader.take(5) else ...[..._personHeader, 'Category'],
         ..._travelHeader(activity.askTravel, activity.askAccommodation),
         'Note', 'Direttivo note',
         for (final q in questions) q.label],
@@ -132,10 +135,11 @@ Report activityReport(Activity activity, List<Question> questions,
       for (final r in active)
         [
           ..._personCells(people[r.athleteId],
-              fallbackName: r.athleteName ?? '?', siCard: r.siCard),
-          r.comingAlong
-              ? comingAlongLabel
-              : r.category == null ? null : categoryLabel(r.category!),
+              fallbackName: r.athleteName ?? '?', siCard: r.siCard).take(event ? 5 : 6),
+          if (!event)
+            r.comingAlong
+                ? comingAlongLabel
+                : r.category == null ? null : categoryLabel(r.category!),
           ..._travelCells(r.travel, activity.askTravel, activity.askAccommodation),
           r.notes,
           r.adminNote,

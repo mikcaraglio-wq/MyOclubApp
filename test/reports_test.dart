@@ -61,6 +61,12 @@ void main() {
     ], people);
     expect(withDriver.rows.last[6], 'Just coming along'); // after the runners
     expect(withDriver.subtitle, contains('1 registered · 1 just coming along'));
+    final dinner = activityReport(
+        Activity(clubId: 'c', title: 'x', type: 'event', startsAt: DateTime(2027, 2, 21)),
+        [q], [reg('r1', 'p1', 'registered', null, answers: {'q1': true})], people);
+    expect(dinner.header, isNot(contains('Category')));
+    expect(dinner.header, isNot(contains('SI card')));
+    expect(dinner.rows.single.length, dinner.header.length);
 
     expect(report.header.last, 'Bus?');
     expect(report.rows.length, 2); // the cancelled one is left out

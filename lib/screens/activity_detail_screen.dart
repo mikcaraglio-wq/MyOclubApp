@@ -323,10 +323,14 @@ class _AthleteRegistrationTile extends StatelessWidget {
 
     final String status;
     if (r == null) {
-      status = activity.registrationOpenNow ? 'Not registered' : 'Registration not open';
+      status = !activity.registrationOpenNow
+          ? 'Registration not open'
+          : activity.isEvent
+              ? 'No answer yet'
+              : 'Not registered';
     } else {
       status = [
-        registrationStatuses[r.status] ?? r.status,
+        activity.statusLabel(r.status),
         if (active && r.comingAlong) comingAlongLabel.toLowerCase(),
       ].join(' · ');
     }
@@ -355,7 +359,11 @@ class _AthleteRegistrationTile extends StatelessWidget {
                 TextButton(onPressed: onRegister, child: const Text('Edit')),
               TextButton(onPressed: () => onCancel(r), child: const Text('Cancel')),
             ] else if (canChange)
-              FilledButton(onPressed: onRegister, child: const Text('Register')),
+              FilledButton(onPressed: onRegister, child: Text(!activity.isEvent
+                      ? 'Register'
+                      : r == null
+                          ? 'Answer'
+                          : 'Change')),
           ],
         ),
       ),

@@ -8,7 +8,8 @@ import '../ui/helpers.dart';
 import '../ui/travel_questions.dart';
 
 /// Registers one athlete for one activity (or edits the registration):
-/// taking part or just coming along, category, SI card, travel and accommodation (if asked), the two notes and the activity's own questions.
+/// taking part or just coming along (in an event: taking part, yes or no),
+/// category, SI card, travel and accommodation (if asked), the two notes and the activity's own questions.
 class RegistrationFormScreen extends StatefulWidget {
   final Activity activity;
   final Athlete athlete;
@@ -45,6 +46,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   /// Registers without taking part: no category and no SI card.
   late bool _comingAlong;
 
+  /// Events only: the answer to "Taking part?".
+  late bool _yes;
+
   bool get _hasCategory =>
       !_comingAlong && widget.activity.hasCategoryFor(widget.athlete);
 
@@ -57,7 +61,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     final r = widget.existing;
     final a = widget.athlete;
     final active = r != null && r.status == 'registered';
-    _comingAlong = active ? r.comingAlong : !a.participates;
+    _comingAlong = !widget.activity.isEvent && (active ? r.comingAlong : !a.participates);
+    _yes = r == null || active;
     // Loaded also for someone coming along, who may still switch.
     if (widget.activity.hasCategoryFor(a) && widget.activity.categories.isNotEmpty) {
       _options = _loadOptions(active ? r.category : null);
@@ -168,7 +173,20 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
 
   String? _opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
+  Future<void> _decline() async {
+    setState(() => _busy = true);
+    try {
+      await ActivityRepo.instance.declineEvent(widget.activity.id!, widget.athlete.id);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
+    if (!_yes) return _decline();
     if (!_form.currentState!.validate()) return;
     if (_hasCategory && _opt(_category) == null) {
       showInfo(context, 'Choose a category first.');
@@ -204,7 +222,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         athleteId: widget.athlete.id,
         category: _hasCategory ? _opt(_category)?.toUpperCase() : null,
         comingAlong: _comingAlong,
-        siCard: _comingAlong ? null : _opt(_siCard),
+        siCard: _comingAlong || widget.activity.isEvent ? null : _opt(_siCard),
         notes: _opt(_notes),
         adminNote: _opt(_adminNote),
         answers: answers,
@@ -301,6 +319,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   @override
   Widget build(BuildContext context) {
     final a = widget.activity;
+    final registered = widget.existing?.status == 'registered';
     final visible = widget.questions.where((q) => q.isVisible(_answers)).toList();
 
     return Scaffold(
@@ -312,48 +331,72 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           children: [
             Text(a.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Taking part')),
-                ButtonSegment(value: true, label: Text(comingAlongLabel)),
-              ],
-              selected: {_comingAlong},
-              onSelectionChanged: (s) => setState(() => _comingAlong = s.first),
-            ),
+            if (a.isEvent) ...[
+              const Text('Taking part?'),
+              const SizedBox(height: 4),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('Yes')),
+                  ButtonSegment(value: false, label: Text('No')),
+                ],
+                selected: {_yes},
+                onSelectionChanged: (s) => setState(() => _yes = s.first),
+              ),
+            ] else
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Taking part')),
+                  ButtonSegment(value: true, label: Text(comingAlongLabel)),
+                ],
+                selected: {_comingAlong},
+                onSelectionChanged: (s) => setState(() => _comingAlong = s.first),
+              ),
             const SizedBox(height: 8),
-            if (_hasCategory) _categoryField(),
-            if (!_comingAlong)
-              TextFormField(
-                controller: _siCard,
-                decoration: const InputDecoration(labelText: 'SI card'),
-                keyboardType: TextInputType.number,
-              ),
-            TravelQuestions(form: _travel, onChanged: () => setState(() {})),
-            for (final q in visible) _questionField(q),
-            TextFormField(
-              controller: _notes,
-              decoration: const InputDecoration(
-                labelText: 'Note',
-                helperText: "Visible to everyone under \"Who's coming\"",
-              ),
-              maxLines: null,
-            ),
-            TextFormField(
-              controller: _adminNote,
-              decoration: InputDecoration(
-                labelText: 'Note for the ${widget.clubName} Direttivo only',
-                helperText: 'Only the club admins can read it',
-              ),
-              maxLines: null,
-            ),
+            // Nothing else to ask after a "no".
+            if (_yes) ..._details(visible),
+            if (!_yes && registered && !a.freeCancellationNow)
+              const Text('The free cancellation deadline has passed. The costs the club '
+                  'has already paid will be charged.'),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _submit,
-              child: Text(widget.existing?.status == 'registered' ? 'Save changes' : 'Register'),
+              child: Text(a.isEvent
+                  ? 'Save'
+                  : registered
+                      ? 'Save changes'
+                      : 'Register'),
             ),
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _details(List<Question> visible) => [
+        if (_hasCategory) _categoryField(),
+        if (!_comingAlong && !widget.activity.isEvent)
+          TextFormField(
+            controller: _siCard,
+            decoration: const InputDecoration(labelText: 'SI card'),
+            keyboardType: TextInputType.number,
+          ),
+        TravelQuestions(form: _travel, onChanged: () => setState(() {})),
+        for (final q in visible) _questionField(q),
+        TextFormField(
+          controller: _notes,
+          decoration: const InputDecoration(
+            labelText: 'Note',
+            helperText: "Visible to everyone under \"Who's coming\"",
+          ),
+          maxLines: null,
+        ),
+        TextFormField(
+          controller: _adminNote,
+          decoration: InputDecoration(
+            labelText: 'Note for the ${widget.clubName} Direttivo only',
+            helperText: 'Only the club admins can read it',
+          ),
+          maxLines: null,
+        ),
+      ];
 }

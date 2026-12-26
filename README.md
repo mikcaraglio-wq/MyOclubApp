@@ -37,7 +37,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -147,6 +147,11 @@ Make login links from the published app, not from localhost.
   don't take part in activities. Before *Free cancellation until* a cancellation is free.
   After it, the registration is marked *cancelled late* and will be charged
   (see Budget).
+- **Events** are social occasions: people only answer **Taking part?** yes or
+  no, for each person of the family, plus the notes, your own questions and, if
+  switched on, travel and accommodation. There is no category, SI card or "just
+  coming along". A "no" is saved too: admins find it under **Registrations →
+  Show not taking part**. From "yes" to "no" counts as a cancellation.
 - Admins see everyone's answers and the summary with the **list** icon at
   the top of the activity. With **Register someone else** they register anyone
   in the club, e.g. a member without the app. People from outside the club are
@@ -426,6 +431,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0018_travel_questions.sql` | Travel and accommodation questions chosen by the admin, places in the car | Run it before using the new app version. Drafts get the default of their type; activities already published don't ask until you switch it on (Edit activity). |
 | `0019_coming_along.sql` | "Just coming along" in single activities; membership *Other* has no category in any activity | Run it before using the new app version. |
 | `0020_family_partners.sql` | Parents of a family see each other in the Family tab, register each other and report each other's payments | Existing families are updated at once. |
+| `0021_events.sql` | Events ask only "Taking part?" yes or no | Run it before using the new app version. Categories already entered for events are removed. |
 
 ## Open points
 

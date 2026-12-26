@@ -104,11 +104,15 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
               children: [
                 Text('Summary', style: text.titleMedium),
                 const SizedBox(height: 4),
-                Text('${active.length - along} registered · '
+                if (widget.activity.isEvent)
+                  Text('${active.length} taking part · ${cancelled.length} not taking part'
+                      '${lateCount == 0 ? '' : ' ($lateCount cancelled late)'}')
+                else
+                  Text('${active.length - along} registered · '
                     '${along == 0 ? '' : '$along just coming along · '}'
                     '${cancelled.length - lateCount} '
                     'cancelled in time · $lateCount cancelled late'),
-                if (byCategory.isNotEmpty)
+                if (byCategory.isNotEmpty && !widget.activity.isEvent)
                   Text(byCategory.entries.map((e) => '${e.key}: ${e.value}').join(' · ')),
                 if (travel.isNotEmpty) Text(travel),
                 for (final e in tally.entries) ...[
@@ -120,14 +124,19 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
                 ],
                 const Divider(height: 32),
                 Row(children: [
-                  Expanded(child: Text('Athletes', style: text.titleMedium)),
+                  Expanded(child: Text(widget.activity.isEvent ? 'People' : 'Athletes', style: text.titleMedium)),
                   FilterChip(
-                    label: Text('Show cancelled (${cancelled.length})'),
+                    label: Text('${widget.activity.isEvent ? 'Show not taking part' : 'Show cancelled'}'
+                        ' (${cancelled.length})'),
                     selected: _showCancelled,
                     onSelected: (v) => setState(() => _showCancelled = v),
                   ),
                 ]),
-                for (final r in shown) _RegistrationCard(registration: r, questions: widget.questions),
+                for (final r in shown)
+                  _RegistrationCard(
+                      activity: widget.activity,
+                      registration: r,
+                      questions: widget.questions),
               ],
             ),
           );
@@ -138,9 +147,11 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
 }
 
 class _RegistrationCard extends StatelessWidget {
+  final Activity activity;
   final Registration registration;
   final List<Question> questions;
-  const _RegistrationCard({required this.registration, required this.questions});
+  const _RegistrationCard(
+      {required this.activity, required this.registration, required this.questions});
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +168,7 @@ class _RegistrationCard extends StatelessWidget {
       if (r.notes != null && r.notes!.isNotEmpty) 'Note: ${r.notes}',
       if (r.adminNote != null && r.adminNote!.isNotEmpty) 'Direttivo note: ${r.adminNote}',
       if (!r.isActive)
-        '${registrationStatuses[r.status]}'
+        '${activity.statusLabel(r.status)}'
             '${r.cancelledAt != null ? ' on ${fmtDateTime(r.cancelledAt!)}' : ''}',
     ].where((l) => l.isNotEmpty).toList();
 

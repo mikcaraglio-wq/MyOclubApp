@@ -249,9 +249,21 @@ class Activity {
         askTravel = askTravel ?? asksTravelByDefault(type),
         askAccommodation = askAccommodation ?? asksAccommodationByDefault(type);
 
+  /// A social event: people only answer whether they take part. No category,
+  /// no SI card and nobody "just coming along".
+  bool get isEvent => type == 'event';
+
+  /// How the status of a registration is shown: in an event, the answer.
+  String statusLabel(String status) => switch (status) {
+        'registered' when isEvent => 'Taking part',
+        'cancelled' when isEvent => 'Not taking part',
+        'cancelled_late' when isEvent => 'Not taking part (cancelled late)',
+        _ => registrationStatuses[status] ?? status,
+      };
+
   /// Only club athletes have a category; membership 'other' registers
   /// without one. Also enforced by check_registration_category().
-  bool hasCategoryFor(Athlete a) => a.membership != 'other';
+  bool hasCategoryFor(Athlete a) => !isEvent && a.membership != 'other';
 
   /// Fills in the default registration dates; free cancellation ends when
   /// registration closes.
