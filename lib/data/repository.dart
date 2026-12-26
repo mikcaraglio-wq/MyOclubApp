@@ -69,6 +69,8 @@ class Repo {
 
   // ---- Athletes ----------------------------------------------------------
 
+  /// The account's own profile, the other parents of the family and the
+  /// children.
   Future<List<Athlete>> myAthletes(String clubId) async {
     final rows = await _db
         .from('athlete_access')
@@ -93,9 +95,11 @@ class Repo {
         balanceRow: byId[a['id']],
       );
     }).toList();
-    // Own profile first, then children by name.
+    // Own profile first, then the other parents, then children, by name.
+    const order = ['self', 'partner', 'guardian'];
     list.sort((a, b) {
-      if (a.relation != b.relation) return a.relation == 'self' ? -1 : 1;
+      final c = order.indexOf(a.relation!).compareTo(order.indexOf(b.relation!));
+      if (c != 0) return c;
       return a.fullName.compareTo(b.fullName);
     });
     return list;

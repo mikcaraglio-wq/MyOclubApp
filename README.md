@@ -37,7 +37,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -380,15 +380,17 @@ Good to know:
 - Links use the address the app is running at. A link made on
   `http://localhost:3000` works only on your own computer, so publish the app
   before inviting real members.
-- Parents automatically see and register every child in their family, and see
+- Parents automatically see and register everyone in their family: the children
+  and the other parent. They can also report payments for them, and see
   each balance and the family total. Each person belongs to one family.
 - Members can change only the **SI card** number, for themselves and their
-  children (Family tab → **⋮**). Everything else is changed by an admin.
+  family (Family tab → **⋮**). Everything else is changed by an admin.
 - Admins can change every field of anyone's profile, before or after their
   login is connected: **Manage → Find a person** (search by name), or
   Manage → the family → tap the person. For their own family also **Family
   tab → ⋮ → Edit profile**.
 - Parents can also create a child's login link: **⋮ → Give <name> a login**.
+  The other parent's link is made by an admin.
 - To move someone to another family, open their family and tap the **move**
   icon next to them: search the family (or someone in it), or create a new
   one. Parents' access to the children follows automatically. If the old
@@ -423,6 +425,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0017_member_view.sql` | "View as a member" for admins | Without it the member view doesn't start. |
 | `0018_travel_questions.sql` | Travel and accommodation questions chosen by the admin, places in the car | Run it before using the new app version. Drafts get the default of their type; activities already published don't ask until you switch it on (Edit activity). |
 | `0019_coming_along.sql` | "Just coming along" in single activities; membership *Other* has no category in any activity | Run it before using the new app version. |
+| `0020_family_partners.sql` | Parents of a family see each other in the Family tab, register each other and report each other's payments | Existing families are updated at once. |
 
 ## Open points
 

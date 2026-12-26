@@ -74,7 +74,8 @@ class Athlete {
   /// invites).
   final LoginStatus login;
 
-  /// How the current account relates to this athlete: 'self' or 'guardian'.
+  /// How the current account relates to this athlete: 'self', 'guardian' (of
+  /// a child) or 'partner' (another parent of the family).
   final String? relation;
   final bool canEdit;
 

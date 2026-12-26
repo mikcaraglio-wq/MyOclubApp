@@ -32,7 +32,8 @@ browser reload button.
 
 ## Data model (short)
 accounts · platform_admins · clubs · club_members(role admin/member) ·
-athletes · athlete_access(relation self/guardian, can_edit) · invites ·
+athletes · athlete_access(relation self/guardian/partner = other
+parent, like guardian but no login link; can_edit) · invites ·
 activities(cancel_deadline, categories, trip_id, ask_travel,
 ask_accommodation, status
 draft/open/closed/completed/archived) · trips(reg_opens, reg_closes null =

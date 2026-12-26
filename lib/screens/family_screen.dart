@@ -7,8 +7,8 @@ import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import 'athlete_form_screen.dart';
 
-/// The people this account manages (itself and/or children), with their club
-/// balance and the family total. Profiles are created and edited by club
+/// The family: the account's own profile, the other parents and the children,
+/// with their club balance and the family total. Profiles are created and edited by club
 /// admins; members can change only the SI card. Admins can edit the whole
 /// profile from here too.
 class FamilyScreen extends StatefulWidget {
@@ -40,7 +40,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   /// "I've paid": one pending payment per person, for an admin to approve.
   Future<void> _reportPayment(List<Athlete> athletes) async {
-    final owing = athletes.where((a) => a.balance - (-a.pending) > 0.005).toList();
+    final owing = athletes.where((a) => a.balance + a.pending > 0.005).toList();
     final result = await showDialog<(Map<String, double>, String?)>(
       context: context,
       builder: (_) => _PaymentDialog(athletes: owing.isEmpty ? athletes : owing),
