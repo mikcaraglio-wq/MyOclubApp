@@ -18,6 +18,10 @@ class Membership {
   Membership withClubName(String name) =>
       Membership(clubId: clubId, clubName: name, role: role);
 
+  /// The same membership without admin rights (for "View as a member").
+  Membership asMember() =>
+      Membership(clubId: clubId, clubName: clubName, role: 'member');
+
   factory Membership.fromRow(Map<String, dynamic> row) {
     final club = row['clubs'] as Map<String, dynamic>;
     return Membership(
@@ -43,6 +47,9 @@ class Athlete {
   /// 'M' or 'W', as in the race categories; needed to propose a category.
   final String? sex;
   final String? federationNumber;
+
+  /// How they belong to the club: a key of [membershipLabels]. Set by admins.
+  final String? membership;
 
   /// Home address, free text. Admins and the family only.
   final String? address;
@@ -83,6 +90,7 @@ class Athlete {
     this.birthYear,
     this.sex,
     this.federationNumber,
+    this.membership,
     this.address,
     this.phone,
     this.email,
@@ -117,6 +125,7 @@ class Athlete {
       birthYear: a['birth_year'] as int?,
       sex: a['sex'] as String?,
       federationNumber: a['federation_number'] as String?,
+      membership: a['membership'] as String?,
       address: a['address'] as String?,
       phone: a['phone'] as String?,
       email: a['email'] as String?,
@@ -211,6 +220,13 @@ class ClubMember {
     );
   }
 }
+
+/// Values of athletes.membership, as shown in the app.
+const membershipLabels = {
+  'competitive': 'Club athlete, competitive',
+  'non_competitive': 'Club athlete, non-competitive',
+  'other': 'Other',
+};
 
 const ledgerKinds = {
   'fee': 'To pay',

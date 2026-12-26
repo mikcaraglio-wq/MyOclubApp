@@ -88,7 +88,7 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
           final lateCount = cancelled.where((r) => r.status == 'cancelled_late').length;
           final byCategory = <String, int>{};
           for (final r in active) {
-            final c = r.category == null ? '?' : categoryLabel(r.category!);
+            final c = r.category == null ? 'No category' : categoryLabel(r.category!);
             byCategory[c] = (byCategory[c] ?? 0) + 1;
           }
           final tally = _tally(active);

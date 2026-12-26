@@ -381,6 +381,7 @@ class _AthleteCard extends StatelessWidget {
       if (a.birthYear != null) 'Born ${a.birthYear}',
       if (a.category != null && a.category!.isNotEmpty) a.category!,
       if (a.siCard != null && a.siCard!.isNotEmpty) 'SI ${a.siCard}',
+      if (a.membership != null) membershipLabels[a.membership] ?? a.membership!,
       if (a.federationNumber != null) 'FISO ${a.federationNumber}',
       if (a.address != null && a.address!.isNotEmpty) a.address!,
       if (a.phone != null && a.phone!.isNotEmpty) 'Tel. ${a.phone}',

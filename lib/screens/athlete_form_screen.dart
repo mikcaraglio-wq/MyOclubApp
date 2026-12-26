@@ -41,6 +41,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   String? _sex;
   late String _familyId;
   late bool _participates;
+  String? _membership;
   late final Future<List<Family>> _families;
   bool _busy = false;
 
@@ -64,6 +65,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     _sex = a?.sex;
     _familyId = a?.familyId ?? widget.familyId;
     _participates = a?.participates ?? true;
+    _membership = a?.membership;
     _families = Repo.instance.families(widget.clubId);
   }
 
@@ -98,6 +100,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
         birthYear: birthYear,
         sex: _sex,
         federationNumber: _opt(_federation),
+        membership: _membership!, // checked by the form
         address: _opt(_address),
         phone: _opt(_phone),
         email: _opt(_email)?.toLowerCase(),
@@ -202,6 +205,17 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               title: const Text('Takes part in activities'),
               value: _participates,
               onChanged: (v) => setState(() => _participates = v),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _membership,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Membership'),
+              items: [
+                for (final m in membershipLabels.entries)
+                  DropdownMenuItem(value: m.key, child: Text(m.value)),
+              ],
+              onChanged: (v) => setState(() => _membership = v),
+              validator: (v) => v == null ? 'Required' : null,
             ),
             TextFormField(
               controller: _first,

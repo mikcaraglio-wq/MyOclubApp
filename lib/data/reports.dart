@@ -1,18 +1,21 @@
+import 'dart:typed_data';
+
 import 'activity_models.dart';
 import 'models.dart';
+import 'pdf.dart';
 import 'trip_models.dart';
 
-/// A table to download as CSV or to print. Cells are text, numbers (amounts)
+/// A table to download as CSV or PDF. Cells are text, numbers (amounts)
 /// or null (empty).
 class Report {
   final String title;
 
-  /// One line under the title in the printed page (date, totals, …).
+  /// One line under the title in the PDF (date, totals, …).
   final String subtitle;
   final List<String> header;
   final List<List<Object?>> rows;
 
-  /// Print on a landscape page (wide tables).
+  /// A landscape page in the PDF (wide tables).
   final bool landscape;
 
   const Report({
@@ -23,19 +26,7 @@ class Report {
     this.landscape = false,
   });
 
-  /// A file name made from the title: letters, digits and dashes only.
-  String fileName(String extension) {
-    final base = title
-        .toLowerCase()
-        .replaceAll(RegExp(r'[àáâä]'), 'a')
-        .replaceAll(RegExp(r'[èéêë]'), 'e')
-        .replaceAll(RegExp(r'[ìíîï]'), 'i')
-        .replaceAll(RegExp(r'[òóôö]'), 'o')
-        .replaceAll(RegExp(r'[ùúûü]'), 'u')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    return '${base.isEmpty ? 'report' : base}.$extension';
-  }
+  String fileName(String extension) => fileNameFrom(title, extension);
 
   /// CSV as Excel opens it in Italy: ";" between fields, "," for decimals,
   /// Windows line ends. The caller adds the UTF-8 byte order mark.
@@ -52,6 +43,27 @@ class Report {
     return [header, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
   }
 }
+
+/// A file name made from a title: letters, digits and dashes only.
+String fileNameFrom(String title, String extension) {
+  final base = title
+      .toLowerCase()
+      .replaceAll(RegExp(r'[àáâä]'), 'a')
+      .replaceAll(RegExp(r'[èéêë]'), 'e')
+      .replaceAll(RegExp(r'[ìíîï]'), 'i')
+      .replaceAll(RegExp(r'[òóôö]'), 'o')
+      .replaceAll(RegExp(r'[ùúûü]'), 'u')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return '${base.isEmpty ? 'report' : base}.$extension';
+}
+
+Uint8List reportPdf(Report r) => buildPdf(
+      title: r.title,
+      subtitle: r.subtitle,
+      landscape: r.landscape,
+      tables: [PdfTable(header: r.header, rows: r.rows)],
+    );
 
 /// The person's details that FISO entries need, in the column order used by
 /// every registration report.

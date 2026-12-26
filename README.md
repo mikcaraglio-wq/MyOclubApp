@@ -5,7 +5,7 @@ the club balance. It's built with Flutter (installable web app) and Supabase.
 
 **Status: step 4 of 5 (reports done), first test with a few club members.**
 - Step 1: login, clubs, families and profiles created by the admin, personal
-  login links, athlete profiles (address, phone, email) with their balance.
+  login links, athlete profiles (address, phone, email, membership) with their balance.
 - Step 2: activities with a custom registration form (defaults, conditional
   questions, summary counts), registration and cancellation with deadlines
   and capacity, "who's coming", admin list of registrations with a summary.
@@ -37,7 +37,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -160,7 +160,7 @@ categories.
   (see Default dates), unless you set a date. The races' own registration dates
   are ignored.
 - People register **once for the trip**: whether they **travel** and **stay**
-  with the club, the races they run (a category for each), the notes. Someone
+  with the club, the races they run (club athletes choose a category for each), the notes. Someone
   who doesn't run (a parent, a driver) registers with no races. Changes are
   possible until registration closes; a race dropped or a trip cancelled after
   that counts as a late cancellation.
@@ -213,6 +213,11 @@ level set; single categories can be left out. A more elaborate training
 (deadlines, programme) is created as a **camp**. Camps, events and other activities have no default dates yet.
 
 ### Category rules
+
+In a **race** only club athletes (competitive and non-competitive, see
+**Membership** in the profile) have a category. People with membership **Other**
+register without one, and their default entry fee is 0: enter the real one in
+the budget. Trainings don't change: anyone may choose a course.
 
 The rules are in the `category_rules` table (`0004_categories.sql`) and the
 `category_options` function (latest version in `0007_senior_open.sql`). The lists
@@ -270,9 +275,8 @@ Single activities have no travel, accommodation or car questions: they start at
 ### Draft, closing and PDF
 
 A budget is a **draft** while you fill it in: every change is saved with
-**Save** and nobody else sees it. **PDF** opens the budget tables in a new
-browser tab with the print dialog, at any stage: choose "Save as PDF" as the
-printer to get the file. If nothing opens, allow pop-ups for the app's site.
+**Save** and nobody else sees it. The **PDF** icon downloads the budget
+tables as a PDF file, at any stage.
 
 **Close budget** writes each person's total to their club balance (amounts of
 0 are skipped) and makes the budget read-only. **Reopen** takes those amounts
@@ -297,9 +301,8 @@ once.
 ## Reports (admins)
 
 Every report can be downloaded as **CSV** (opens directly in Excel: `;`
-between columns, `,` for decimals) and most can be printed: **Print / PDF**
-opens a printable page, and "Save as PDF" in the print dialog makes the PDF.
-Allow pop-ups for the site if the browser blocks the page.
+between columns, `,` for decimals) and most also as a
+**PDF** file. On a phone the file goes to the Downloads folder.
 
 | Report | Where | What it contains |
 |---|---|---|
@@ -309,6 +312,14 @@ Allow pop-ups for the site if the browser blocks the page.
 | Balance entries | **Manage → Reports → Balance entries** | Every fee, payment and expense of the club (CSV only), to filter in Excel. |
 
 Reports are made at the moment you tap, from the current data.
+
+## View as a member (admins)
+
+The **eye** icon at the top shows the app as a normal member sees it, with your
+own family: no Manage tab, no drafts, no Direttivo notes. The database itself
+stops treating you as an admin, so what you see is what members get. **Back to
+admin** ends it; so does reloading the page or signing out. It is not a
+simulation: registrations and payments made there are real.
 
 ## Deleting (admins)
 
@@ -378,6 +389,9 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0012_budget_close_payments.sql` | Closing budgets, club balances and payments | Use it together with the new app version. Run `flutter pub get`. |
 | `0013_athlete_address.sql` | Home address on a person's profile (admins and family only) | Use it together with the new app version. |
 | `0014_athlete_contacts.sql` | Phone and email on a person's profile (admins and family only; not the login email) | Use it together with the new app version. |
+| `0015_athlete_membership.sql` | Membership on a person's profile: competitive club athlete, non-competitive club athlete or other. Everyone already in the app becomes competitive | Run it before using the new app version. |
+| `0016_race_category_members.sql` | In a race only club athletes have a category; membership *Other* registers without one | Run it before using the new app version. |
+| `0017_member_view.sql` | "View as a member" for admins | Without it the member view doesn't start. |
 
 ## Open points
 
@@ -406,11 +420,12 @@ lib/main.dart          app start
 lib/config.dart        reads SUPABASE_URL / SUPABASE_ANON_KEY
 lib/data/              models and all database calls
                        (activity_* = activities, forms, registrations;
-                       trip_models = trips; fiso_calendar = reads the FISO csv)
+                       trip_models = trips; fiso_calendar = reads the FISO csv;
+                       pdf = writes the PDF files)
 lib/screens/           one file per screen
                        (reports = what each CSV/PDF report contains)
 lib/ui/                dialogs, error messages, dates, formatting,
-                       report_export = CSV download and printable page
+                       report_export = CSV and PDF download
 test/                  automated tests
 web/                   app name, icons (web/icons) and install settings
 .github/workflows/     publish-web.yml: tests, builds and publishes on GitHub Pages

@@ -8,8 +8,8 @@ import '../ui/dates.dart';
 import '../ui/helpers.dart';
 
 /// Registers one person for a trip, or changes the registration: travel and
-/// accommodation with the club, the races they run (each with its category),
-/// the notes. Someone who doesn't run registers with no races.
+/// accommodation with the club, the races they run (club athletes choose a
+/// category for each), the notes. Someone who doesn't run registers with no races.
 class TripRegistrationScreen extends StatefulWidget {
   final Trip trip;
   final Athlete athlete;
@@ -72,7 +72,7 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
       final runs = active ? (r != null && r.isActive) : a.participates;
       if (r != null && r.isActive) si ??= r.siCard;
       final state = _RaceState(runs, race.categories.isEmpty ? (r?.category ?? a.category ?? '') : '');
-      if (race.categories.isNotEmpty) {
+      if (race.hasCategoryFor(a) && race.categories.isNotEmpty) {
         state.options = _loadOptions(race, state, r != null && r.isActive ? r.category : null);
       }
       _races[race.id!] = state;
@@ -121,6 +121,10 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
     for (final race in widget.trip.races) {
       final s = _races[race.id]!;
       if (!s.runs) continue;
+      if (!race.hasCategoryFor(widget.athlete)) {
+        choices.add(RaceChoice(race.id!, null));
+        continue;
+      }
       final cat = _opt(s.category)?.toUpperCase();
       if (cat == null) {
         showInfo(context, 'Choose a category for ${race.title}.');
@@ -233,7 +237,7 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
                 value: _races[race.id]!.runs,
                 onChanged: (v) => setState(() => _races[race.id]!.runs = v),
               ),
-              if (_races[race.id]!.runs)
+              if (_races[race.id]!.runs && race.hasCategoryFor(widget.athlete))
                 Padding(
                   padding: const EdgeInsets.only(left: 16, bottom: 8),
                   child: _categoryField(race, _races[race.id]!),

@@ -373,7 +373,7 @@ String _racesText(Trip trip, Map<String, String?> races) {
   return [
     for (final r in trip.races)
       if (races.containsKey(r.id))
-        '${r.title}: ${races[r.id] == null ? '?' : categoryLabel(races[r.id]!)}',
+        races[r.id] == null ? r.title : '${r.title}: ${categoryLabel(races[r.id]!)}',
   ].join(' · ');
 }
 
@@ -460,7 +460,7 @@ class _Summary extends StatelessWidget {
     final counts = <String, int>{};
     for (final p in people) {
       if (!p.races.containsKey(raceId)) continue;
-      final c = p.races[raceId] == null ? '?' : categoryLabel(p.races[raceId]!);
+      final c = p.races[raceId] == null ? 'No category' : categoryLabel(p.races[raceId]!);
       counts[c] = (counts[c] ?? 0) + 1;
     }
     if (counts.isEmpty) return 'Nobody';

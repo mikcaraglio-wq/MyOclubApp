@@ -20,6 +20,29 @@ class Repo {
     return rows.isNotEmpty;
   }
 
+  // ---- Member view (admins) ----------------------------------------------
+
+  static const _memberViewHeader = 'x-member-view';
+
+  /// From now on the database treats this admin as a normal member (see
+  /// is_club_admin in 0017_member_view.sql). Asks the database whether it
+  /// really does: otherwise the view would show things members can't see.
+  Future<void> startMemberView(String clubId) async {
+    _db.rest.headers[_memberViewHeader] = 'true';
+    try {
+      final admin = await _db.rpc('is_club_admin', params: {'p_club': clubId});
+      if (admin != false) {
+        throw Exception('The member view needs the database update '
+            '0017_member_view.sql.');
+      }
+    } catch (_) {
+      stopMemberView();
+      rethrow;
+    }
+  }
+
+  void stopMemberView() => _db.rest.headers.remove(_memberViewHeader);
+
   // ---- Clubs -------------------------------------------------------------
 
   Future<List<Membership>> myClubs() async {
@@ -105,6 +128,7 @@ class Repo {
     int? birthYear,
     String? sex,
     String? federationNumber,
+    required String membership,
     String? address,
     String? phone,
     String? email,
@@ -121,6 +145,7 @@ class Repo {
       'birth_year': birthYear,
       'sex': sex,
       'federation_number': federationNumber,
+      'membership': membership,
       'address': address,
       'phone': phone,
       'email': email,

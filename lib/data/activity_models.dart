@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'models.dart';
+
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 
 String? _iso(DateTime? d) => d?.toUtc().toIso8601String();
@@ -236,6 +238,10 @@ class Activity {
     List<String>? categories,
     this.externalRef,
   }) : categories = categories ?? [];
+
+  /// In a race only club athletes have a category; membership 'other'
+  /// registers without one. Also enforced by check_registration_category().
+  bool hasCategoryFor(Athlete a) => type != 'competition' || a.membership != 'other';
 
   /// Fills in the default registration dates; free cancellation ends when
   /// registration closes.

@@ -145,6 +145,8 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
         subtitle: Text([
           p.isChild ? 'Child' : 'Parent / adult',
           if (!p.participates) "doesn't take part in activities",
+          if (p.membership != null)
+            membershipLabels[p.membership] ?? p.membership!,
           status,
           if (p.participates && (p.sex == null || p.birthYear == null))
             'sex or birth year missing',

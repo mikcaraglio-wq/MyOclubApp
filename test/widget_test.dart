@@ -9,6 +9,17 @@ import 'package:myoclub_app/data/models.dart';
 import 'package:myoclub_app/ui/helpers.dart';
 
 void main() {
+  test('In a race only club athletes have a category', () {
+    Athlete who(String? m) =>
+        Athlete(id: 'p', clubId: 'c', firstName: 'A', lastName: 'B', membership: m);
+    Activity act(String type) =>
+        Activity(clubId: 'c', title: 'x', type: type, startsAt: DateTime(2027, 3, 1));
+    expect(act('competition').hasCategoryFor(who('competitive')), isTrue);
+    expect(act('competition').hasCategoryFor(who('non_competitive')), isTrue);
+    expect(act('competition').hasCategoryFor(who('other')), isFalse);
+    expect(act('training').hasCategoryFor(who('other')), isTrue);
+  });
+
   test('Athlete balance parses numbers and strings', () {
     final a = Athlete.fromRow(
       {

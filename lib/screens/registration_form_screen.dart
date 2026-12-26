@@ -39,6 +39,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   late final Map<String, dynamic> _answers;
   bool _busy = false;
 
+  bool get _hasCategory => widget.activity.hasCategoryFor(widget.athlete);
+
   /// Null when the activity has no category list (any text is accepted).
   Future<List<CategoryOption>>? _options;
 
@@ -48,7 +50,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     final r = widget.existing;
     final a = widget.athlete;
     final active = r != null && r.status == 'registered';
-    if (widget.activity.categories.isNotEmpty) _options = _loadOptions(active ? r.category : null);
+    if (_hasCategory && widget.activity.categories.isNotEmpty) {
+      _options = _loadOptions(active ? r.category : null);
+    }
     _category = TextEditingController(
         text: _options != null ? '' : (active ? r.category : null) ?? a.category ?? '');
     _siCard = TextEditingController(text: (active ? r.siCard : null) ?? a.siCard ?? '');
@@ -150,7 +154,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    if (_opt(_category) == null) {
+    if (_hasCategory && _opt(_category) == null) {
       showInfo(context, 'Choose a category first.');
       return;
     }
@@ -177,7 +181,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       await ActivityRepo.instance.register(
         activityId: widget.activity.id!,
         athleteId: widget.athlete.id,
-        category: _opt(_category)?.toUpperCase(),
+        category: _hasCategory ? _opt(_category)?.toUpperCase() : null,
         siCard: _opt(_siCard),
         notes: _opt(_notes),
         adminNote: _opt(_adminNote),
@@ -285,7 +289,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           children: [
             Text(a.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            _categoryField(),
+            if (_hasCategory) _categoryField(),
             TextFormField(
               controller: _siCard,
               decoration: const InputDecoration(labelText: 'SI card'),

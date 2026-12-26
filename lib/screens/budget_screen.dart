@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/budget_models.dart';
 import '../data/budget_repository.dart';
+import '../data/reports.dart';
 import '../data/trip_models.dart';
-import '../ui/budget_print.dart';
+import '../ui/budget_pdf.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import '../ui/report_export.dart';
 
 /// Admin: the budget of a trip, or of an activity that is not in a trip.
 ///
@@ -16,7 +18,7 @@ import '../ui/helpers.dart';
 ///
 /// A budget is a draft until it is closed: closing writes each total into the
 /// club balance, where the families see it. A closed budget can only be
-/// reopened (its amounts leave the balance again) or printed.
+/// reopened (its amounts leave the balance again) or downloaded.
 class BudgetScreen extends StatefulWidget {
   final String clubId;
   final String clubName;
@@ -126,13 +128,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
     }
   }
 
-  /// Opens the budget in a new tab with the print dialog, where
-  /// "Save as PDF" makes the PDF.
+  /// Downloads the budget as a PDF file.
   void _pdf(Budget b) {
-    final opened = printBudget(b, title: widget.title, clubName: widget.clubName);
-    if (!opened) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('The browser blocked the new tab: allow pop-ups for this site.')));
+    try {
+      downloadPdfFile(budgetPdf(b, title: widget.title, clubName: widget.clubName),
+          fileNameFrom('budget ${widget.title}', 'pdf'));
+    } catch (e) {
+      showError(context, e);
     }
   }
 
@@ -171,7 +173,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               actions: [
                 if (b != null)
                   IconButton(
-                      tooltip: 'PDF',
+                      tooltip: 'Download PDF',
                       icon: const Icon(Icons.picture_as_pdf_outlined),
                       onPressed: _busy ? null : () => _pdf(b)),
                 if (b != null && !b.isFinal)
