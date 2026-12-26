@@ -4,6 +4,7 @@ import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import '../ui/travel_questions.dart';
 
 /// Admin: create or edit an activity and its registration form.
 class ActivityEditorScreen extends StatefulWidget {
@@ -436,7 +437,8 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                   TextFormField(
                     controller: _capacity,
                     decoration: const InputDecoration(
-                        labelText: 'Maximum participants', hintText: 'Empty = no limit'),
+                        labelText: 'Maximum participants', hintText: 'Empty = no limit',
+                        helperText: "People just coming along don't count"),
                     keyboardType: TextInputType.number,
                     validator: (v) => (v != null && v.trim().isNotEmpty &&
                             (int.tryParse(v.trim()) ?? 0) <= 0)
@@ -454,6 +456,12 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                     ),
                   ]),
                   const Text('Category, SI card and notes are always asked.'),
+                  TravelQuestionSwitches(
+                    travel: _a.askTravel,
+                    accommodation: _a.askAccommodation,
+                    onTravel: (v) => setState(() => _a.askTravel = v),
+                    onAccommodation: (v) => setState(() => _a.askAccommodation = v),
+                  ),
                   for (var i = 0; i < _questions.length; i++)
                     _QuestionEditor(
                       key: ValueKey(_questions[i].id),

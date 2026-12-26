@@ -67,12 +67,12 @@ class BudgetRepo {
     return _withSaved(lines, saved, hasClasses: true);
   }
 
-  /// Everyone registered for a single activity. There is no travel,
-  /// accommodation or car question there: they start at 0 / no.
+  /// Everyone registered for a single activity. Travel, accommodation and
+  /// car start at 0 / no when the registration didn't ask about them.
   Future<Budget> forActivity(Activity a) async {
     final regs = await _db
         .from('registrations')
-        .select('athlete_id, category, status, athletes(first_name, last_name)')
+        .select('*, athletes(first_name, last_name)')
         .eq('activity_id', a.id!)
         .inFilter('status', _feeStatuses);
     final saved =
@@ -80,17 +80,30 @@ class BudgetRepo {
     final hasClasses = ['competition', 'training', 'camp'].contains(a.type);
     final lines = [
       for (final r in regs)
-        BudgetLine(
-          athleteId: r['athlete_id'] as String,
-          name: _name(r),
-          cancelledLate: r['status'] == 'cancelled_late',
-          className: hasClasses ? classLabel([r['category'] as String?]) : null,
-          defaultEntryFee: a.type == 'competition'
-              ? defaultEntryFee(a.raceLevel, r['category'] as String?)
-              : 0,
-        ),
+        _activityLine(a, r, hasClasses: hasClasses),
     ];
     return _withSaved(lines, saved, hasClasses: hasClasses);
+  }
+
+  static BudgetLine _activityLine(Activity a, Map<String, dynamic> r,
+      {required bool hasClasses}) {
+    final late = r['status'] == 'cancelled_late';
+    return BudgetLine(
+      athleteId: r['athlete_id'] as String,
+      name: _name(r),
+      cancelledLate: late,
+      className: !hasClasses
+          ? null
+          : r['coming_along'] == true
+              ? comingAlongLabel
+              : classLabel([r['category'] as String?]),
+      defaultTravel: !late && r['travels_with_club'] == true ? 1 : 0,
+      defaultAccommodation: !late && r['accommodation_with_club'] == true ? 1 : 0,
+      defaultDrives: !late && r['drives_car'] == true,
+      defaultEntryFee: a.type == 'competition'
+          ? defaultEntryFee(a.raceLevel, r['category'] as String?)
+          : 0,
+    );
   }
 
   static String _name(Map<String, dynamic> row) {

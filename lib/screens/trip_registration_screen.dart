@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
+import '../data/travel_models.dart';
 import '../data/trip_models.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import '../ui/travel_questions.dart';
 
 /// Registers one person for a trip, or changes the registration: travel and
 /// accommodation with the club, the races they run (club athletes choose a
@@ -45,9 +47,7 @@ class _RaceState {
 
 class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
   final _form = GlobalKey<FormState>();
-  bool? _travels;
-  bool? _accommodation;
-  bool? _drives;
+  late final TravelForm _travel;
   late final TextEditingController _siCard;
   late final TextEditingController _notes;
   late final TextEditingController _adminNote;
@@ -60,9 +60,12 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
     final e = widget.existing;
     final active = e != null && e.isActive;
     final a = widget.athlete;
-    _travels = active ? e.travelsWithClub : null;
-    _accommodation = active ? e.accommodationWithClub : null;
-    _drives = active ? e.drivesCar : null;
+    _travel = TravelForm(
+      asksTravel: widget.trip.askTravel,
+      asksAccommodation: widget.trip.askAccommodation,
+      isParent: !a.isChild,
+      previous: active ? e.travel : null,
+    );
     _notes = TextEditingController(text: active ? (e.notes ?? '') : '');
     _adminNote = TextEditingController(text: active ? (e.adminNote ?? '') : '');
 
@@ -113,8 +116,8 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    if (_travels == null || _accommodation == null || _drives == null) {
-      showInfo(context, 'Answer the questions about travel, accommodation and car.');
+    if (!_travel.isComplete) {
+      showInfo(context, carSeatsMissing);
       return;
     }
     final choices = <RaceChoice>[];
@@ -138,9 +141,7 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
       await ActivityRepo.instance.registerTrip(
         tripId: widget.trip.id!,
         athleteId: widget.athlete.id,
-        travelsWithClub: _travels!,
-        accommodationWithClub: _accommodation!,
-        drivesCar: _drives!,
+        travel: _travel.answers,
         races: choices,
         siCard: _opt(_siCard),
         notes: _opt(_notes),
@@ -153,25 +154,6 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
-
-  Widget _yesNo(String label, bool? value, void Function(bool) set) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$label *'),
-          const SizedBox(height: 4),
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Yes')),
-              ButtonSegment(value: false, label: Text('No')),
-            ],
-            selected: value == null ? <bool>{} : {value},
-            emptySelectionAllowed: true,
-            onSelectionChanged: (s) {
-              if (s.isNotEmpty) setState(() => set(s.first));
-            },
-          ),
-        ]),
-      );
 
   Widget _categoryField(Activity race, _RaceState s) {
     if (s.options == null) {
@@ -222,10 +204,7 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(t.title, style: text.titleMedium),
-            _yesNo('Do you travel with the club?', _travels, (v) => _travels = v),
-            _yesNo('Do you stay in the club accommodation?', _accommodation,
-                (v) => _accommodation = v),
-            _yesNo('Can your car drive athletes?', _drives, (v) => _drives = v),
+            TravelQuestions(form: _travel, onChanged: () => setState(() {})),
             const SizedBox(height: 8),
             Text('Races', style: text.titleMedium),
             if (t.races.isEmpty) const Text('No races yet.'),

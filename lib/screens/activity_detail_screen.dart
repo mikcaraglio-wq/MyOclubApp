@@ -51,8 +51,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   Future<_DetailData> _load() async {
     final activity = await _repo.activity(widget.activityId);
     final questions = await _repo.questions(widget.activityId);
+    // Everyone the account manages, also those who don't take part: they may
+    // come along.
     final athletes = (await Repo.instance.myAthletes(widget.membership.clubId))
-        .where((a) => a.canEdit && a.participates)
+        .where((a) => a.canEdit)
         .toList();
     final regs = await _repo.myRegistrations(
         widget.activityId, athletes.map((a) => a.id).toList());
@@ -86,8 +88,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
   /// Admin: register anyone in the club, e.g. a member without the app.
   Future<void> _registerSomeone(_DetailData d) async {
-    final person =
-        await pickClubPerson(context, widget.membership.clubId, onlyParticipants: true);
+    final person = await pickClubPerson(context, widget.membership.clubId);
     if (person == null || !mounted) return;
     try {
       final regs = await _repo.myRegistrations(d.activity.id!, [person.id]);
@@ -195,7 +196,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _InfoBlock(activity: a, registered: d.participants.length),
+                _InfoBlock(
+                    activity: a,
+                    registered: d.participants.where((p) => !p.comingAlong).length),
                 const Divider(height: 32),
                 Text('Registration', style: text.titleMedium),
                 const SizedBox(height: 4),
@@ -322,7 +325,10 @@ class _AthleteRegistrationTile extends StatelessWidget {
     if (r == null) {
       status = activity.registrationOpenNow ? 'Not registered' : 'Registration not open';
     } else {
-      status = registrationStatuses[r.status] ?? r.status;
+      status = [
+        registrationStatuses[r.status] ?? r.status,
+        if (active && r.comingAlong) comingAlongLabel.toLowerCase(),
+      ].join(' · ');
     }
 
     return Card(
@@ -340,13 +346,14 @@ class _AthleteRegistrationTile extends StatelessWidget {
                   Text(athlete.fullName,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(status),
+                  if (active && r.travel.describe().isNotEmpty) Text(r.travel.describe()),
                 ],
               ),
             ),
             if (active) ...[
               if (canChange)
                 TextButton(onPressed: onRegister, child: const Text('Edit')),
-              TextButton(onPressed: () => onCancel(r!), child: const Text('Cancel')),
+              TextButton(onPressed: () => onCancel(r), child: const Text('Cancel')),
             ] else if (canChange)
               FilledButton(onPressed: onRegister, child: const Text('Register')),
           ],
@@ -370,7 +377,9 @@ class _ParticipantTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.person_outline),
       title: Text(p.name),
-      trailing: Text(p.category == null ? '' : categoryLabel(p.category!)),
+      trailing: Text(p.comingAlong
+          ? comingAlongLabel
+          : p.category == null ? '' : categoryLabel(p.category!)),
       subtitle: note.isEmpty && adminNote.isEmpty
           ? null
           : Column(

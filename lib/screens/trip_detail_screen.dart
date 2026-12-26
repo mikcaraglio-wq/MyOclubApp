@@ -5,6 +5,7 @@ import '../data/activity_repository.dart';
 import '../data/models.dart';
 import '../data/reports.dart';
 import '../data/repository.dart';
+import '../data/travel_models.dart';
 import '../data/trip_models.dart';
 import '../ui/dates.dart';
 import '../ui/budget_result.dart';
@@ -340,7 +341,7 @@ class _PersonCard extends StatelessWidget {
           for (final e in raceRegs.entries)
             if (e.value.isActive) e.key: e.value.category,
         }),
-        _travelText(r.travelsWithClub, r.accommodationWithClub),
+        if (r.travel.describe().isNotEmpty) r.travel.describe(),
       ],
     ];
 
@@ -377,11 +378,6 @@ String _racesText(Trip trip, Map<String, String?> races) {
   ].join(' · ');
 }
 
-String _travelText(bool travels, bool accommodation) => [
-      travels ? 'Travels with the club' : 'Own travel',
-      accommodation ? 'club accommodation' : 'own accommodation',
-    ].join(' · ');
-
 class _PersonTile extends StatelessWidget {
   final TripPerson person;
   final Trip trip;
@@ -390,6 +386,7 @@ class _PersonTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = person;
+    final t = p.travel;
     final note = p.notes?.trim() ?? '';
     final adminNote = p.adminNote?.trim() ?? '';
     final primary = Theme.of(context).colorScheme.primary;
@@ -398,22 +395,24 @@ class _PersonTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.person_outline),
       title: Text(p.name),
-      // Travel and accommodation: admins only (the server sends null otherwise).
-      trailing: p.travelsWithClub == null
-          ? null
-          : Row(mainAxisSize: MainAxisSize.min, children: [
-              Tooltip(
-                message: p.travelsWithClub! ? 'Travels with the club' : 'Own travel',
-                child: Icon(Icons.directions_bus,
-                    size: 18, color: p.travelsWithClub! ? null : Colors.grey.shade300),
-              ),
-              const SizedBox(width: 4),
-              Tooltip(
-                message: p.accommodationWithClub! ? 'Club accommodation' : 'Own accommodation',
-                child: Icon(Icons.hotel,
-                    size: 18, color: p.accommodationWithClub! ? null : Colors.grey.shade300),
-              ),
-            ]),
+      // Travel and accommodation: admins only (the server sends null
+      // otherwise), and only what the trip asks.
+      trailing: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+        if (t.drivesCar)
+          Tooltip(message: t.carText, child: const Icon(Icons.directions_car, size: 18)),
+        if (t.withClub != null)
+          Tooltip(
+            message: t.withClub! ? 'Travels with the club' : 'Own travel',
+            child: Icon(Icons.directions_bus,
+                size: 18, color: t.withClub! ? null : Colors.grey.shade300),
+          ),
+        if (t.accommodation != null)
+          Tooltip(
+            message: t.accommodation! ? 'Club accommodation' : 'Own accommodation',
+            child: Icon(Icons.hotel,
+                size: 18, color: t.accommodation! ? null : Colors.grey.shade300),
+          ),
+      ]),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(_racesText(trip, p.races)),
         if (note.isNotEmpty) Text(note),
@@ -436,16 +435,14 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final travel = people.where((p) => p.travelsWithClub == true).length;
-    final stay = people.where((p) => p.accommodationWithClub == true).length;
+    final travel = travelTotals(people.map((p) => p.travel));
     final nonRunners = people.where((p) => p.races.isEmpty).length;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$travel travel with the club · $stay in club accommodation · '
-              "$nonRunners don't run"),
+          Text([if (travel.isNotEmpty) travel, "$nonRunners don't run"].join(' · ')),
           for (final r in trip.races) ...[
             const SizedBox(height: 6),
             Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),

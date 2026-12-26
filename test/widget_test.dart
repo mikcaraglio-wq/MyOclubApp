@@ -1,15 +1,19 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myoclub_app/data/activity_models.dart';
+import 'package:myoclub_app/data/travel_models.dart';
 import 'package:myoclub_app/data/trip_models.dart';
 import 'package:myoclub_app/data/budget_models.dart';
 import 'package:myoclub_app/data/fiso_calendar.dart';
 import 'package:myoclub_app/data/models.dart';
+import 'package:myoclub_app/screens/registration_form_screen.dart';
 import 'package:myoclub_app/ui/helpers.dart';
+import 'package:myoclub_app/ui/travel_questions.dart';
 
 void main() {
-  test('In a race only club athletes have a category', () {
+  test('Only club athletes have a category', () {
     Athlete who(String? m) =>
         Athlete(id: 'p', clubId: 'c', firstName: 'A', lastName: 'B', membership: m);
     Activity act(String type) =>
@@ -17,7 +21,8 @@ void main() {
     expect(act('competition').hasCategoryFor(who('competitive')), isTrue);
     expect(act('competition').hasCategoryFor(who('non_competitive')), isTrue);
     expect(act('competition').hasCategoryFor(who('other')), isFalse);
-    expect(act('training').hasCategoryFor(who('other')), isTrue);
+    expect(act('training').hasCategoryFor(who('other')), isFalse);
+    expect(act('training').hasCategoryFor(who('competitive')), isTrue);
   });
 
   test('Athlete balance parses numbers and strings', () {
@@ -279,6 +284,90 @@ void main() {
     expect(classLabel(['M45', 'M45']), 'M45');
     expect(classLabel(['M45', 'MA']), 'Mixed classes');
     expect(classLabel([null]), isNull);
+  });
+
+  test('Travel questions: default per type, unless changed by hand', () {
+    Activity activity(String type) =>
+        Activity(clubId: 'c', title: 'x', type: type, startsAt: DateTime(2027, 3, 1));
+    bool travel(String t) => activity(t).askTravel;
+    bool stay(String t) => activity(t).askAccommodation;
+    expect(activityTypes.keys.where(travel), ['competition', 'camp']);
+    expect(activityTypes.keys.where(stay), ['camp']);
+    final trip = Trip(clubId: 'c');
+    expect((trip.askTravel, trip.askAccommodation), (true, true));
+
+    final created = DateTime(2027, 1, 1);
+    final a = activity('competition')..changeType('training', created);
+    expect((a.askTravel, a.askAccommodation), (false, false));
+    a.changeType('camp', created);
+    expect((a.askTravel, a.askAccommodation), (true, true));
+    a.askTravel = false;
+    a.changeType('competition', created);
+    expect((a.askTravel, a.askAccommodation), (false, false));
+  });
+
+  test('Travel form: defaults, and only the answers to what is shown', () {
+    TravelForm form({bool travel = true, bool stay = true, bool parent = true,
+            TravelAnswers? previous}) =>
+        TravelForm(asksTravel: travel, asksAccommodation: stay, isParent: parent,
+            previous: previous);
+    final f = form();
+    expect((f.answers.withClub, f.answers.accommodation, f.answers.drivesCar),
+        (true, true, false));
+    f.drives = true;
+    expect(f.isComplete, isFalse); // the places are missing
+    f.carSeats = 5;
+    expect(f.isComplete, isTrue);
+    expect(f.answers.carSeats, 5);
+    f.travels = false; // no car without travelling with the club
+    expect((f.asksCar, f.answers.drivesCar, f.answers.carSeats), (false, false, null));
+
+    expect(form(parent: false).asksCar, isFalse);
+    final none = form(travel: false, stay: false).answers;
+    expect((none.withClub, none.accommodation), (null, null));
+    expect(none.describe(), '');
+
+    final again = form(previous: const TravelAnswers(
+        withClub: true, accommodation: false, drivesCar: true, carSeats: 4));
+    expect(again.answers.accommodation, isFalse);
+    expect(travelTotals([again.answers, none]),
+        '1 travel with the club · 1 car, 4 places · 0 in club accommodation');
+  });
+
+  testWidgets('Someone just coming along has no category or SI card', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: RegistrationFormScreen(
+      clubName: 'Club',
+      activity: Activity(clubId: 'c', title: 'x', startsAt: DateTime(2027, 3, 1)),
+      athlete: const Athlete(
+          id: 'p', clubId: 'c', firstName: 'A', lastName: 'B', participates: false),
+      questions: const [],
+    )));
+    expect(find.text('Category *'), findsNothing); // preselected
+    expect(find.text('SI card'), findsNothing);
+    expect(find.text('Can you put your car?'), findsOneWidget);
+    await tester.tap(find.text('Taking part'));
+    await tester.pumpAndSettle();
+    expect(find.text('Category *'), findsOneWidget);
+    expect(find.text('SI card'), findsOneWidget);
+  });
+
+  testWidgets('Car questions appear only when they apply', (tester) async {
+    final f = TravelForm(asksTravel: true, asksAccommodation: false, isParent: true);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: StatefulBuilder(
+                builder: (_, setState) =>
+                    TravelQuestions(form: f, onChanged: () => setState(() {}))))));
+    expect(find.text('Accommodation with the club?'), findsNothing);
+    expect(find.textContaining('How many places'), findsNothing);
+    await tester.tap(find.text('Yes').last); // the car
+    await tester.pumpAndSettle();
+    expect(find.textContaining('How many places'), findsOneWidget);
+    await tester.tap(find.text('No').first); // not with the club
+    await tester.pumpAndSettle();
+    expect(find.text('Can you put your car?'), findsNothing);
+    expect(find.textContaining('How many places'), findsNothing);
   });
 
   test('Budget shares travel and accommodation by the 0–1 shares', () {

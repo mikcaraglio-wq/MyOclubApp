@@ -31,13 +31,14 @@ void main() {
         clubId: 'c', title: 'Sprint Cuneo', startsAt: DateTime(2027, 2, 21, 9));
     final q = Question(id: 'q1', label: 'Bus?', type: 'yes_no');
     Registration reg(String id, String athlete, String status, String? cat,
-            {String? si, Map<String, dynamic> answers = const {}}) =>
+            {String? si, bool along = false, Map<String, dynamic> answers = const {}}) =>
         Registration(
             id: id,
             activityId: 'a',
             athleteId: athlete,
             status: status,
             category: cat,
+            comingAlong: along,
             siCard: si,
             answers: answers);
     final people = {
@@ -54,6 +55,12 @@ void main() {
       reg('r2', 'p2', 'registered', 'M45', si: '999'),
       reg('r3', 'p3', 'cancelled', 'W14'),
     ], people);
+    final withDriver = activityReport(activity, [q], [
+      reg('r4', 'p3', 'registered', null, along: true),
+      reg('r1', 'p1', 'registered', 'W14'),
+    ], people);
+    expect(withDriver.rows.last[6], 'Just coming along'); // after the runners
+    expect(withDriver.subtitle, contains('1 registered · 1 just coming along'));
 
     expect(report.header.last, 'Bus?');
     expect(report.rows.length, 2); // the cancelled one is left out

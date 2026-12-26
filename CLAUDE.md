@@ -33,16 +33,20 @@ browser reload button.
 ## Data model (short)
 accounts · platform_admins · clubs · club_members(role admin/member) ·
 athletes · athlete_access(relation self/guardian, can_edit) · invites ·
-activities(cancel_deadline, categories, trip_id, status
+activities(cancel_deadline, categories, trip_id, ask_travel,
+ask_accommodation, status
 draft/open/closed/completed/archived) · trips(reg_opens, reg_closes null =
-automatic from the first race, status pushed to its races) ·
-trip_participants(travels_with_club, accommodation_with_club, drives_car,
+automatic from the first race, ask_travel, ask_accommodation, status pushed
+to its races) ·
+trip_participants(travels_with_club, accommodation_with_club: null = not
+asked; drives_car, car_seats,
 notes, admin_note) · category_rules · budgets(per trip or single activity,
 admin only, status draft/final; closing writes ledger entries) · budget_people(overrides: null = default) · budget_cars ·
 budget_accommodations ·
 questions(default_value, show_if) · polls · poll_responses · answers ·
 registrations(status registered/cancelled/cancelled_late/attended/no_show,
-notes, admin_note) · ledger_entries(trip_id, budget_id) · notifications · push_tokens · audit_log ·
+coming_along = without taking part: no category, not in the capacity;
+notes, admin_note, same travel columns as trip_participants) · ledger_entries(trip_id, budget_id) · notifications · push_tokens · audit_log ·
 view athlete_balances.
 
 **Ledger sign convention:** `amount > 0` = debit (athlete owes the club),

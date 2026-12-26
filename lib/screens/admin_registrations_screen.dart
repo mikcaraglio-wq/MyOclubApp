@@ -4,6 +4,7 @@ import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/reports.dart';
 import '../data/repository.dart';
+import '../data/travel_models.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/report_export.dart';
@@ -87,10 +88,12 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
           final cancelled = all.where((r) => !r.isActive).toList();
           final lateCount = cancelled.where((r) => r.status == 'cancelled_late').length;
           final byCategory = <String, int>{};
-          for (final r in active) {
+          final along = active.where((r) => r.comingAlong).length;
+          for (final r in active.where((r) => !r.comingAlong)) {
             final c = r.category == null ? 'No category' : categoryLabel(r.category!);
             byCategory[c] = (byCategory[c] ?? 0) + 1;
           }
+          final travel = travelTotals(active.map((r) => r.travel));
           final tally = _tally(active);
           final shown = _showCancelled ? all : active;
 
@@ -101,10 +104,13 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
               children: [
                 Text('Summary', style: text.titleMedium),
                 const SizedBox(height: 4),
-                Text('${active.length} registered · ${cancelled.length - lateCount} '
+                Text('${active.length - along} registered · '
+                    '${along == 0 ? '' : '$along just coming along · '}'
+                    '${cancelled.length - lateCount} '
                     'cancelled in time · $lateCount cancelled late'),
                 if (byCategory.isNotEmpty)
                   Text(byCategory.entries.map((e) => '${e.key}: ${e.value}').join(' · ')),
+                if (travel.isNotEmpty) Text(travel),
                 for (final e in tally.entries) ...[
                   const SizedBox(height: 8),
                   Text(e.key.label, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -141,9 +147,11 @@ class _RegistrationCard extends StatelessWidget {
     final r = registration;
     final lines = <String>[
       [
+        if (r.comingAlong) comingAlongLabel,
         if (r.category != null) categoryLabel(r.category!),
         if (r.siCard != null) 'SI ${r.siCard}',
       ].join(' · '),
+      r.travel.describe(),
       for (final q in questions)
         if (r.answers.containsKey(q.id)) '${q.label}: ${answerText(q, r.answers[q.id])}',
       if (r.notes != null && r.notes!.isNotEmpty) 'Note: ${r.notes}',

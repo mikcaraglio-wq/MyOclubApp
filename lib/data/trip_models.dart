@@ -1,4 +1,5 @@
 import 'activity_models.dart';
+import 'travel_models.dart';
 
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 
@@ -19,6 +20,10 @@ class Trip {
   /// Null = automatic: see [closes].
   DateTime? regCloses;
   String status;
+
+  /// Whether the registration asks about travel and accommodation.
+  bool askTravel;
+  bool askAccommodation;
   DateTime createdAt;
 
   /// The races, by date.
@@ -33,6 +38,8 @@ class Trip {
     this.regOpens,
     this.regCloses,
     this.status = 'draft',
+    this.askTravel = true,
+    this.askAccommodation = true,
     DateTime? createdAt,
     List<Activity>? races,
   })  : createdAt = createdAt ?? DateTime.now(),
@@ -76,6 +83,8 @@ class Trip {
       regOpens: _date(r['reg_opens']),
       regCloses: _date(r['reg_closes']),
       status: r['status'] as String,
+      askTravel: r['ask_travel'] as bool? ?? true,
+      askAccommodation: r['ask_accommodation'] as bool? ?? true,
       createdAt: _date(r['created_at']) ?? DateTime.now(),
       races: races,
     );
@@ -90,6 +99,8 @@ class Trip {
         'reg_opens': _iso(regOpens),
         'reg_closes': _iso(regCloses),
         'status': status,
+        'ask_travel': askTravel,
+        'ask_accommodation': askAccommodation,
       };
 }
 
@@ -98,11 +109,7 @@ class TripRegistration {
   final String tripId;
   final String athleteId;
   final String status;
-  final bool travelsWithClub;
-  final bool accommodationWithClub;
-
-  /// Their car can drive athletes (for the budget).
-  final bool drivesCar;
+  final TravelAnswers travel;
   final String? notes;
   final String? adminNote;
 
@@ -110,9 +117,7 @@ class TripRegistration {
     required this.tripId,
     required this.athleteId,
     required this.status,
-    required this.travelsWithClub,
-    required this.accommodationWithClub,
-    this.drivesCar = false,
+    this.travel = const TravelAnswers(),
     this.notes,
     this.adminNote,
   });
@@ -123,9 +128,7 @@ class TripRegistration {
         tripId: r['trip_id'] as String,
         athleteId: r['athlete_id'] as String,
         status: r['status'] as String,
-        travelsWithClub: r['travels_with_club'] as bool,
-        accommodationWithClub: r['accommodation_with_club'] as bool,
-        drivesCar: r['drives_car'] as bool? ?? false,
+        travel: TravelAnswers.fromRow(r),
         notes: r['notes'] as String?,
         adminNote: r['admin_note'] as String?,
       );
@@ -138,8 +141,7 @@ class TripPerson {
 
   /// Travel, accommodation and the Direttivo note: filled by the server for
   /// admins only.
-  final bool? travelsWithClub;
-  final bool? accommodationWithClub;
+  final TravelAnswers travel;
   final String? notes;
   final String? adminNote;
 
@@ -149,8 +151,7 @@ class TripPerson {
   const TripPerson({
     required this.athleteId,
     required this.name,
-    this.travelsWithClub,
-    this.accommodationWithClub,
+    this.travel = const TravelAnswers(),
     this.notes,
     this.adminNote,
     this.races = const {},
@@ -159,8 +160,7 @@ class TripPerson {
   factory TripPerson.fromRow(Map<String, dynamic> r) => TripPerson(
         athleteId: r['athlete_id'] as String,
         name: '${r['first_name']} ${r['last_name']}',
-        travelsWithClub: r['travels_with_club'] as bool?,
-        accommodationWithClub: r['accommodation_with_club'] as bool?,
+        travel: TravelAnswers.fromRow(r),
         notes: r['notes'] as String?,
         adminNote: r['admin_note'] as String?,
         races: {

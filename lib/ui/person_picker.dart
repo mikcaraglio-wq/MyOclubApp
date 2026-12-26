@@ -8,20 +8,17 @@ import 'helpers.dart';
 /// app. People from outside the club are first added under Manage (for
 /// example in a family called "Ospiti").
 Future<Athlete?> pickClubPerson(BuildContext context, String clubId,
-    {bool onlyParticipants = false, String title = 'Register someone'}) {
+    {String title = 'Register someone'}) {
   return showDialog<Athlete>(
     context: context,
-    builder: (_) => _PersonPicker(
-        clubId: clubId, onlyParticipants: onlyParticipants, title: title),
+    builder: (_) => _PersonPicker(clubId: clubId, title: title),
   );
 }
 
 class _PersonPicker extends StatefulWidget {
   final String clubId;
-  final bool onlyParticipants;
   final String title;
-  const _PersonPicker(
-      {required this.clubId, required this.onlyParticipants, required this.title});
+  const _PersonPicker({required this.clubId, required this.title});
 
   @override
   State<_PersonPicker> createState() => _PersonPickerState();
@@ -53,7 +50,6 @@ class _PersonPickerState extends State<_PersonPicker> {
                 if (snap.hasError) return Text(errorText(snap.error!));
                 if (!snap.hasData) return const Center(child: CircularProgressIndicator());
                 final list = snap.data!
-                    .where((a) => !widget.onlyParticipants || a.participates)
                     .where((a) => _query.isEmpty ||
                         '${a.firstName} ${a.lastName} ${a.lastName} ${a.firstName}'
                             .toLowerCase()

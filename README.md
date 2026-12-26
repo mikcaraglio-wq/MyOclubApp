@@ -37,7 +37,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -137,8 +137,14 @@ Make login links from the published app, not from localhost.
 - Form questions can have a **default answer**, can be **required**, can be
   **counted in the summary**, and can be shown **only if** an earlier
   yes/no or single-choice question has a given answer.
+- Two switches add the **travel** and **accommodation** questions to the
+  registration (see [below](#travel-and-accommodation-questions)).
 - Members open the activity and tap **Register** next to each athlete in
-  their family. Before *Free cancellation until* a cancellation is free.
+  their family. **Just coming along** registers someone who doesn't take part
+  (e.g. a parent who drives): no category, SI card or entry fee, and they don't
+  count towards the maximum participants. The travel and accommodation questions
+  and the form questions are asked as usual. It is preselected for people who
+  don't take part in activities. Before *Free cancellation until* a cancellation is free.
   After it, the registration is marked *cancelled late* and will be charged
   (see Budget).
 - Admins see everyone's answers and the summary with the **list** icon at
@@ -159,16 +165,39 @@ categories.
   closes** automatically by the competition rule applied to the **first race**
   (see Default dates), unless you set a date. The races' own registration dates
   are ignored.
-- People register **once for the trip**: whether they **travel** and **stay**
-  with the club, the races they run (club athletes choose a category for each), the notes. Someone
+- People register **once for the trip**: the travel and accommodation questions
+  (below), the races they run (club athletes choose a category for each), the notes. Someone
   who doesn't run (a parent, a driver) registers with no races. Changes are
   possible until registration closes; a race dropped or a trip cancelled after
   that counts as a late cancellation.
 - **Who's coming** shows each person's races, categories and public note. Only
-  admins see who travels and stays with the club (and the Direttivo note), with
+  admins see who travels and stays with the club, the cars (and the Direttivo note), with
   totals per race and category.
 - Deleting a trip deletes its registrations; the races stay as single
   competitions.
+
+### Travel and accommodation questions
+
+The admin decides for each trip and each single activity, with two switches
+under *Registration* (trips) or *Registration form* (activities):
+
+| | Default: yes | Default: no |
+|---|---|---|
+| **Add questions about travel?** | Trips, competitions, camps | Trainings, events, other |
+| **Add questions about accommodation?** | Trips, camps | Competitions, trainings, events, other |
+
+Members are then asked:
+
+- **Travelling with the club?** (yes unless changed)
+  - if yes, adults of the family only: **Can you put your car?** (no unless changed)
+    - if yes: **How many places on your car (including you)?**
+- **Accommodation with the club?** (yes unless changed)
+
+The answers fill in the default values of the [budget](#budget-admins), where
+admins can still change them. Admins also see them, with totals, under
+**Who's coming** (trips) or **Registrations** (activities) and in the reports.
+The races of a trip don't ask: the trip does. If you switch a question on after
+people have registered, they count as "no" until they edit their registration.
 
 ### Import races from FISO
 
@@ -205,8 +234,8 @@ minutes later (the end follows the start until you change it). Registration is
 open as soon as the training is published (no opening date) and closes by
 default at 23:59 the day before. There
 is no cancellation deadline, so cancelling is always free until registration
-closes. A training offers one set of categories, which anyone may
-choose whatever their sex and age: **level** (Esperto, Intermedio, Principianti),
+closes. A training offers one set of categories, which every
+club athlete may choose whatever their sex and age: **level** (Esperto, Intermedio, Principianti),
 **course** (Lungo difficile, Lungo facile, Corto difficile, Corto facile) or the
 **colours** of the national races (Nero to Bianco). New trainings start with the
 level set; single categories can be left out. A more elaborate training
@@ -214,10 +243,10 @@ level set; single categories can be left out. A more elaborate training
 
 ### Category rules
 
-In a **race** only club athletes (competitive and non-competitive, see
-**Membership** in the profile) have a category. People with membership **Other**
-register without one, and their default entry fee is 0: enter the real one in
-the budget. Trainings don't change: anyone may choose a course.
+Only club athletes (competitive and non-competitive, see **Membership** in the
+profile) have a category. People with membership **Other** register without one,
+in every activity, and their default entry fee is 0: enter the real one in the
+budget.
 
 The rules are in the `category_rules` table (`0004_categories.sql`) and the
 `category_options` function (latest version in `0007_senior_open.sql`). The lists
@@ -252,7 +281,7 @@ their entry fees). An empty field uses the default shown in grey.
 |---|---|---|
 | Class | from the registrations; "Mixed classes" if they differ by day | |
 | Travel 0–1, Accom. 0–1 | 1 if they said yes at registration, else 0 | e.g. 0.5 for half the trip, or a baby |
-| Car | their answer to "Can your car drive athletes?" | |
+| Car | their answer to "Can you put your car?" | |
 | Due: entry fee | sum of the FISO fees of their races (below) | |
 | Due: travel | cost of all cars × their travel share ÷ sum of travel shares | |
 | Due: accom. | total of all accommodations × their share ÷ sum of shares | |
@@ -269,8 +298,8 @@ Default entry fee per race, from the FISO *Regolamento Gare 2026 CO*: **level 3*
 category. Levels 1–2 (at most € 10, set by the region), level 4 (agreed with
 FISO race by race) and races without a level: **0**, enter the real fee. Imported
 races get their level from the FISO file; others can set it under Edit activity.
-Single activities have no travel, accommodation or car questions: they start at
-0 / no.
+Travel, accommodation and car start at 0 / no when the registration didn't ask
+about them.
 
 ### Draft, closing and PDF
 
@@ -306,7 +335,7 @@ between columns, `,` for decimals) and most also as a
 
 | Report | Where | What it contains |
 |---|---|---|
-| Registrations | Activity → **Registrations** (list icon) → download icon | Everyone registered (not the cancelled ones), by category: surname, name, year, sex, FISO card, SI card, category, notes and the form's answers. Use it for the club's FISO entries. |
+| Registrations | Activity → **Registrations** (list icon) → download icon | Everyone registered (not the cancelled ones), by category: surname, name, year, sex, FISO card, SI card, category (or "Just coming along"), travel and accommodation, notes and the form's answers. Use it for the club's FISO entries. |
 | Trip | Trip → download icon | One line per person, one column per race with their category, travel and accommodation with the club, notes. |
 | Balances | **Manage → Reports → Balances** | Everyone's balance family by family, and what is waiting for approval. |
 | Balance entries | **Manage → Reports → Balance entries** | Every fee, payment and expense of the club (CSV only), to filter in Excel. |
@@ -392,6 +421,8 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0015_athlete_membership.sql` | Membership on a person's profile: competitive club athlete, non-competitive club athlete or other. Everyone already in the app becomes competitive | Run it before using the new app version. |
 | `0016_race_category_members.sql` | In a race only club athletes have a category; membership *Other* registers without one | Run it before using the new app version. |
 | `0017_member_view.sql` | "View as a member" for admins | Without it the member view doesn't start. |
+| `0018_travel_questions.sql` | Travel and accommodation questions chosen by the admin, places in the car | Run it before using the new app version. Drafts get the default of their type; activities already published don't ask until you switch it on (Edit activity). |
+| `0019_coming_along.sql` | "Just coming along" in single activities; membership *Other* has no category in any activity | Run it before using the new app version. |
 
 ## Open points
 
@@ -420,7 +451,8 @@ lib/main.dart          app start
 lib/config.dart        reads SUPABASE_URL / SUPABASE_ANON_KEY
 lib/data/              models and all database calls
                        (activity_* = activities, forms, registrations;
-                       trip_models = trips; fiso_calendar = reads the FISO csv;
+                       trip_models = trips; travel_models = travel and
+                       accommodation questions; fiso_calendar = reads the FISO csv;
                        pdf = writes the PDF files)
 lib/screens/           one file per screen
                        (reports = what each CSV/PDF report contains)

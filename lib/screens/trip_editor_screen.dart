@@ -5,6 +5,7 @@ import '../data/activity_repository.dart';
 import '../data/trip_models.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
+import '../ui/travel_questions.dart';
 import 'activity_editor_screen.dart';
 
 /// Admin: create or edit a trip and choose its races. Returns true when
@@ -197,8 +198,7 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
             children: [
               const Text('A trip groups the races of one journey. People register once, '
-                  'say whether they travel and stay with the club, and choose the races '
-                  'they run.'),
+                  'answer the questions below and choose the races they run.'),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _title,
@@ -237,6 +237,12 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
                       : 'Automatic: ${fmtDateTime(auto)} (from the first race)',
                   _t.regCloses,
                   (d) => _t.regCloses = d),
+              TravelQuestionSwitches(
+                travel: _t.askTravel,
+                accommodation: _t.askAccommodation,
+                onTravel: (v) => setState(() => _t.askTravel = v),
+                onAccommodation: (v) => setState(() => _t.askAccommodation = v),
+              ),
               const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: Text('Races', style: text.titleMedium)),

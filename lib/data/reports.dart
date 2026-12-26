@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'activity_models.dart';
 import 'models.dart';
 import 'pdf.dart';
+import 'travel_models.dart';
 import 'trip_models.dart';
 
 /// A table to download as CSV or PDF. Cells are text, numbers (amounts)
@@ -78,38 +79,64 @@ List<Object?> _personCells(Athlete? a, {required String fallbackName, String? si
       (siCard?.isNotEmpty ?? false) ? siCard : a?.siCard,
     ];
 
+/// Travel and accommodation columns, only for the questions that are asked.
+List<String> _travelHeader(bool travel, bool accommodation) => [
+      if (travel) ...['Travels with the club', 'Places in their car'],
+      if (accommodation) 'Accommodation with the club',
+    ];
+
+List<Object?> _travelCells(TravelAnswers t, bool travel, bool accommodation) {
+  String yesNo(bool? v) => v == null ? '' : (v ? 'yes' : 'no');
+  return [
+    if (travel) ...[
+      yesNo(t.withClub),
+      // "yes" for registrations made before the places were asked.
+      t.drivesCar ? (t.carSeats?.toString() ?? 'yes') : null,
+    ],
+    if (accommodation) yesNo(t.accommodation),
+  ];
+}
+
 int _byName(Athlete? a, Athlete? b, String an, String bn) {
   final c = (a?.lastName ?? an).toLowerCase().compareTo((b?.lastName ?? bn).toLowerCase());
   return c != 0 ? c : (a?.firstName ?? '').toLowerCase().compareTo((b?.firstName ?? '').toLowerCase());
 }
 
 /// Who is registered for an activity (not the cancelled ones), by category
-/// and surname, with the answers to the form.
+/// and surname (people just coming along last), with the answers to the form.
 /// [people]: everyone in the club by id, for card numbers and birth year.
 Report activityReport(Activity activity, List<Question> questions,
     List<Registration> registrations, Map<String, Athlete> people) {
   final active = registrations.where((r) => r.isActive).toList()
     ..sort((a, b) {
+      if (a.comingAlong != b.comingAlong) return a.comingAlong ? 1 : -1;
       final c = (a.category ?? '~').compareTo(b.category ?? '~');
       return c != 0
           ? c
           : _byName(people[a.athleteId], people[b.athleteId], a.athleteName ?? '',
               b.athleteName ?? '');
     });
+  final along = active.where((r) => r.comingAlong).length;
   return Report(
     title: activity.title,
     subtitle: '${_date(activity.startsAt)}'
         '${activity.location == null ? '' : ' · ${activity.location}'}'
-        ' · ${active.length} registered',
+        ' · ${active.length - along} registered'
+        '${along == 0 ? '' : ' · $along just coming along'}',
     landscape: true,
-    header: [..._personHeader, 'Category', 'Note', 'Direttivo note',
+    header: [..._personHeader, 'Category',
+        ..._travelHeader(activity.askTravel, activity.askAccommodation),
+        'Note', 'Direttivo note',
         for (final q in questions) q.label],
     rows: [
       for (final r in active)
         [
           ..._personCells(people[r.athleteId],
               fallbackName: r.athleteName ?? '?', siCard: r.siCard),
-          r.category == null ? null : categoryLabel(r.category!),
+          r.comingAlong
+              ? comingAlongLabel
+              : r.category == null ? null : categoryLabel(r.category!),
+          ..._travelCells(r.travel, activity.askTravel, activity.askAccommodation),
           r.notes,
           r.adminNote,
           for (final q in questions)
@@ -124,7 +151,6 @@ Report activityReport(Activity activity, List<Question> questions,
 Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> people) {
   final list = [...tripPeople]
     ..sort((a, b) => _byName(people[a.athleteId], people[b.athleteId], a.name, b.name));
-  String yesNo(bool? v) => v == null ? '' : (v ? 'yes' : 'no');
   return Report(
     title: trip.title,
     subtitle: [
@@ -136,7 +162,8 @@ Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> p
     header: [
       ..._personHeader,
       for (final r in trip.races) '${r.title} (${_date(r.startsAt)})',
-      'Travels with the club', 'Accommodation with the club', 'Note', 'Direttivo note',
+      ..._travelHeader(trip.askTravel, trip.askAccommodation),
+      'Note', 'Direttivo note',
     ],
     rows: [
       for (final p in list)
@@ -146,8 +173,7 @@ Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> p
             p.races.containsKey(r.id)
                 ? (p.races[r.id] == null ? '✓' : categoryLabel(p.races[r.id]!))
                 : null,
-          yesNo(p.travelsWithClub),
-          yesNo(p.accommodationWithClub),
+          ..._travelCells(p.travel, trip.askTravel, trip.askAccommodation),
           p.notes,
           p.adminNote,
         ],

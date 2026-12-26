@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
+import '../data/travel_models.dart';
 import '../ui/helpers.dart';
+import '../ui/travel_questions.dart';
 
 /// Registers one athlete for one activity (or edits the registration):
-/// category, SI card, the two notes and the activity's own questions.
+/// taking part or just coming along, category, SI card, travel and accommodation (if asked), the two notes and the activity's own questions.
 class RegistrationFormScreen extends StatefulWidget {
   final Activity activity;
   final Athlete athlete;
@@ -37,9 +39,14 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   late final TextEditingController _adminNote;
   final Map<String, TextEditingController> _textControllers = {};
   late final Map<String, dynamic> _answers;
+  late final TravelForm _travel;
   bool _busy = false;
 
-  bool get _hasCategory => widget.activity.hasCategoryFor(widget.athlete);
+  /// Registers without taking part: no category and no SI card.
+  late bool _comingAlong;
+
+  bool get _hasCategory =>
+      !_comingAlong && widget.activity.hasCategoryFor(widget.athlete);
 
   /// Null when the activity has no category list (any text is accepted).
   Future<List<CategoryOption>>? _options;
@@ -50,7 +57,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     final r = widget.existing;
     final a = widget.athlete;
     final active = r != null && r.status == 'registered';
-    if (_hasCategory && widget.activity.categories.isNotEmpty) {
+    _comingAlong = active ? r.comingAlong : !a.participates;
+    // Loaded also for someone coming along, who may still switch.
+    if (widget.activity.hasCategoryFor(a) && widget.activity.categories.isNotEmpty) {
       _options = _loadOptions(active ? r.category : null);
     }
     _category = TextEditingController(
@@ -58,6 +67,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     _siCard = TextEditingController(text: (active ? r.siCard : null) ?? a.siCard ?? '');
     _notes = TextEditingController(text: active ? (r.notes ?? '') : '');
     _adminNote = TextEditingController(text: active ? (r.adminNote ?? '') : '');
+
+    _travel = TravelForm(
+      asksTravel: widget.activity.askTravel,
+      asksAccommodation: widget.activity.askAccommodation,
+      isParent: !a.isChild,
+      previous: active ? r.travel : null,
+    );
 
     // Previous answers if any, otherwise the question's default.
     _answers = {
@@ -159,6 +175,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       return;
     }
 
+    if (!_travel.isComplete) {
+      showInfo(context, carSeatsMissing);
+      return;
+    }
+
     // Required questions that are visible must have an answer.
     for (final q in widget.questions) {
       if (!q.isRequired || !q.isVisible(_answers)) continue;
@@ -182,10 +203,12 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         activityId: widget.activity.id!,
         athleteId: widget.athlete.id,
         category: _hasCategory ? _opt(_category)?.toUpperCase() : null,
-        siCard: _opt(_siCard),
+        comingAlong: _comingAlong,
+        siCard: _comingAlong ? null : _opt(_siCard),
         notes: _opt(_notes),
         adminNote: _opt(_adminNote),
         answers: answers,
+        travel: _travel.answers,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -289,12 +312,23 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           children: [
             Text(a.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            if (_hasCategory) _categoryField(),
-            TextFormField(
-              controller: _siCard,
-              decoration: const InputDecoration(labelText: 'SI card'),
-              keyboardType: TextInputType.number,
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Taking part')),
+                ButtonSegment(value: true, label: Text(comingAlongLabel)),
+              ],
+              selected: {_comingAlong},
+              onSelectionChanged: (s) => setState(() => _comingAlong = s.first),
             ),
+            const SizedBox(height: 8),
+            if (_hasCategory) _categoryField(),
+            if (!_comingAlong)
+              TextFormField(
+                controller: _siCard,
+                decoration: const InputDecoration(labelText: 'SI card'),
+                keyboardType: TextInputType.number,
+              ),
+            TravelQuestions(form: _travel, onChanged: () => setState(() {})),
             for (final q in visible) _questionField(q),
             TextFormField(
               controller: _notes,

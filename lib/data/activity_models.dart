@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'models.dart';
+import 'travel_models.dart';
 
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 
@@ -214,6 +215,11 @@ class Activity {
   /// Categories to choose from; empty = any text.
   List<String> categories;
 
+  /// Whether the registration asks about travel and accommodation. Not used
+  /// in a race of a trip: the trip has its own.
+  bool askTravel;
+  bool askAccommodation;
+
   /// Where an imported race comes from, e.g. 'fiso:2027:3'.
   final String? externalRef;
 
@@ -236,12 +242,16 @@ class Activity {
     this.raceFormat,
     this.raceLevel,
     List<String>? categories,
+    bool? askTravel,
+    bool? askAccommodation,
     this.externalRef,
-  }) : categories = categories ?? [];
+  })  : categories = categories ?? [],
+        askTravel = askTravel ?? asksTravelByDefault(type),
+        askAccommodation = askAccommodation ?? asksAccommodationByDefault(type);
 
-  /// In a race only club athletes have a category; membership 'other'
-  /// registers without one. Also enforced by check_registration_category().
-  bool hasCategoryFor(Athlete a) => type != 'competition' || a.membership != 'other';
+  /// Only club athletes have a category; membership 'other' registers
+  /// without one. Also enforced by check_registration_category().
+  bool hasCategoryFor(Athlete a) => a.membership != 'other';
 
   /// Fills in the default registration dates; free cancellation ends when
   /// registration closes.
@@ -253,8 +263,8 @@ class Activity {
     endsAt = d.end;
   }
 
-  /// Changes the type. Dates that still have the old type's default value
-  /// take the new type's default; dates set by hand stay.
+  /// Changes the type. Dates and travel questions that still have the old
+  /// type's default value take the new type's default; the others stay.
   void changeType(String newType, DateTime created) {
     final before = defaultDatesFor(type, startsAt, created);
     // A start time still at the old type's default takes the new one.
@@ -264,6 +274,10 @@ class Activity {
       startsAt = DateTime(startsAt.year, startsAt.month, startsAt.day, t.hour, t.minute);
     }
     final after = defaultDatesFor(newType, startsAt, created);
+    if (askTravel == asksTravelByDefault(type)) askTravel = asksTravelByDefault(newType);
+    if (askAccommodation == asksAccommodationByDefault(type)) {
+      askAccommodation = asksAccommodationByDefault(newType);
+    }
     type = newType;
     if (regOpens == before.opens) regOpens = after.opens;
     if (regCloses == before.closes) regCloses = after.closes;
@@ -331,6 +345,8 @@ class Activity {
       raceFormat: r['race_format'] as String?,
       raceLevel: r['race_level'] as int?,
       categories: ((r['categories'] as List?) ?? const []).cast<String>().toList(),
+      askTravel: r['ask_travel'] as bool? ?? false,
+      askAccommodation: r['ask_accommodation'] as bool? ?? false,
       externalRef: r['external_ref'] as String?,
     );
   }
@@ -354,6 +370,8 @@ class Activity {
         'race_format': raceFormat,
         'race_level': raceLevel,
         'categories': categories,
+        'ask_travel': askTravel,
+        'ask_accommodation': askAccommodation,
         'external_ref': externalRef,
       };
 
@@ -456,12 +474,18 @@ const registrationStatuses = {
   'no_show': 'Did not show up',
 };
 
+/// How a registration without taking part is shown.
+const comingAlongLabel = 'Just coming along';
+
 class Registration {
   final String id;
   final String activityId;
   final String athleteId;
   final String status;
   final String? category;
+
+  /// Registered without taking part (e.g. a parent who drives): no category.
+  final bool comingAlong;
   final String? siCard;
   final String? notes;
 
@@ -469,6 +493,9 @@ class Registration {
   final String? adminNote;
   final DateTime? cancelledAt;
   final Map<String, dynamic> answers;
+
+  /// Empty for a race of a trip: see TripRegistration.
+  final TravelAnswers travel;
 
   /// Filled in the admin list only.
   final String? athleteName;
@@ -479,11 +506,13 @@ class Registration {
     required this.athleteId,
     required this.status,
     this.category,
+    this.comingAlong = false,
     this.siCard,
     this.notes,
     this.adminNote,
     this.cancelledAt,
     this.answers = const {},
+    this.travel = const TravelAnswers(),
     this.athleteName,
   });
 
@@ -502,11 +531,13 @@ class Registration {
       athleteId: r['athlete_id'] as String,
       status: r['status'] as String,
       category: r['category'] as String?,
+      comingAlong: r['coming_along'] as bool? ?? false,
       siCard: r['si_card'] as String?,
       notes: r['notes'] as String?,
       adminNote: r['admin_note'] as String?,
       cancelledAt: _date(r['cancelled_at']),
       answers: answers,
+      travel: TravelAnswers.fromRow(r),
       athleteName: ath == null ? null : '${ath['last_name']} ${ath['first_name']}',
     );
   }
@@ -516,6 +547,7 @@ class Participant {
   final String athleteId;
   final String name;
   final String? category;
+  final bool comingAlong;
 
   /// Visible to every club member.
   final String? notes;
@@ -524,12 +556,13 @@ class Participant {
   final String? adminNote;
 
   const Participant(this.athleteId, this.name, this.category,
-      {this.notes, this.adminNote});
+      {this.comingAlong = false, this.notes, this.adminNote});
 
   factory Participant.fromRow(Map<String, dynamic> r) => Participant(
         r['athlete_id'] as String,
         '${r['first_name']} ${r['last_name']}',
         r['category'] as String?,
+        comingAlong: r['coming_along'] as bool? ?? false,
         notes: r['notes'] as String?,
         adminNote: r['admin_note'] as String?,
       );

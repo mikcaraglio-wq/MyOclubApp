@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'activity_models.dart';
+import 'travel_models.dart';
 import 'trip_models.dart';
 
 /// Database calls for activities, questions and registrations.
@@ -31,7 +32,7 @@ class ActivityRepo {
     return Activity.fromRow(row);
   }
 
-  /// activity id → number of active registrations
+  /// activity id → number of people taking part (not those coming along)
   Future<Map<String, int>> counts(String clubId) async {
     final rows = await _db.rpc('activity_counts', params: {'p_club': clubId}) as List;
     return {
@@ -143,20 +144,24 @@ class ActivityRepo {
   Future<void> register({
     required String activityId,
     required String athleteId,
+    required bool comingAlong,
     String? category,
     String? siCard,
     String? notes,
     String? adminNote,
     required Map<String, dynamic> answers,
+    required TravelAnswers travel,
   }) =>
       _db.rpc('register_athlete', params: {
         'p_activity': activityId,
         'p_athlete': athleteId,
         'p_category': category,
+        'p_coming_along': comingAlong,
         'p_si_card': siCard,
         'p_notes': notes,
         'p_answers': answers,
         'p_admin_note': adminNote,
+        ...travel.toParams(),
       });
 
   /// Returns the new status: 'cancelled' or 'cancelled_late'.
@@ -254,9 +259,7 @@ class ActivityRepo {
   Future<void> registerTrip({
     required String tripId,
     required String athleteId,
-    required bool travelsWithClub,
-    required bool accommodationWithClub,
-    required bool drivesCar,
+    required TravelAnswers travel,
     required List<RaceChoice> races,
     String? siCard,
     String? notes,
@@ -265,13 +268,11 @@ class ActivityRepo {
       _db.rpc('register_trip', params: {
         'p_trip': tripId,
         'p_athlete': athleteId,
-        'p_travels': travelsWithClub,
-        'p_accommodation': accommodationWithClub,
         'p_races': [for (final r in races) r.toJson()],
         'p_si_card': siCard,
         'p_notes': notes,
         'p_admin_note': adminNote,
-        'p_drives': drivesCar,
+        ...travel.toParams(),
       });
 
   /// Returns the new status: 'cancelled' or 'cancelled_late'.
