@@ -31,3 +31,6 @@ exports/
 
 # --- One-off imports with real member data (never commit) ---
 supabase/private/
+
+# Original screenshot with real member names (activity.png is the public copy)
+/docs/images/3.png

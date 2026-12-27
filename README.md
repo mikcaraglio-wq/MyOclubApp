@@ -3,6 +3,12 @@
 An app for orienteering clubs: activities, registrations, family accounts and
 the club balance. It's built with Flutter (installable web app) and Supabase.
 
+| Club calendar | Activity and registration | Trip with several races |
+|:---:|:---:|:---:|
+| <img src="docs/images/1.png" width="250" alt="List of the club's activities, with dates, places and number of registrations"> | <img src="docs/images/activity.png" width="250" alt="A race with its deadlines, the registration and who's coming"> | <img src="docs/images/5.png" width="250" alt="Editing a trip: registration dates, travel and accommodation questions, races"> |
+
+*Screenshots of the admin view; the athletes' names are placeholders.*
+
 **Status: step 4 of 5 (reports done), first test with a few club members.**
 - Step 1: login, clubs, families and profiles created by the admin, personal
   login links, athlete profiles (address, phone, email, membership) with their balance.
