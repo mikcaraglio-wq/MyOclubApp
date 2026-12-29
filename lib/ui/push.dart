@@ -64,7 +64,8 @@ class Push {
               base64Url.decode(base64Url.normalize(AppConfig.vapidPublicKey)).toJS,
         ))
         .toDart
-        .timeout(const Duration(seconds: 30),
+        // The first time on a device this can take half a minute.
+        .timeout(const Duration(seconds: 90),
             onTimeout: () => throw Exception(
                 'The notification service does not answer. Try again later.'));
     await _save(sub);

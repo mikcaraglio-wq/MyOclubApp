@@ -91,7 +91,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         null => const SizedBox.shrink(),
         PushState.on || PushState.off => SwitchListTile(
             title: const Text('Notifications on this device'),
-            subtitle: const Text('Also when the app is closed'),
+            subtitle: Text(_busy
+                ? 'One moment… the first time this can take a minute'
+                : 'Also when the app is closed'),
             value: _push == PushState.on,
             onChanged: _busy ? null : _togglePush,
           ),

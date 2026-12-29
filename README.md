@@ -175,9 +175,8 @@ account is needed. Do it after running `0022_notifications.sql`.
 
 6. Give the app the **public** key: `VAPID_PUBLIC_KEY` in `env.json`, and on
    GitHub as an Actions variable next to `SUPABASE_URL`. Then publish again.
-7. In the app tap the bell and switch on **Notifications on this device**. On
-   iPhone and iPad (iOS 16.4 or later) this works only after **Share → Add to
-   Home Screen**, opening the app from there.
+7. Turn them on on your own phone and try: see
+   [Turn on notifications on a phone](#turn-on-notifications-on-a-phone).
 
 To test, publish an activity: the notification arrives within seconds. If not,
 look at the function's **Logs**, and at the answers it gave to the database:
@@ -255,6 +254,47 @@ The bell at the top opens the messages, kept for six months.
 FISO races, are not announced until you open them. A trip is announced when it
 has a race. A child with a login gets no messages about money when a parent has
 a login.
+
+### Turn on notifications on a phone
+
+Each person does this once on every phone or computer they use. The names of the
+menus can differ a little by brand and version.
+
+**Android (Chrome or Samsung Internet)**
+
+1. Open the address of the app in the browser, not in a private tab and not
+   inside WhatsApp or Gmail, and sign in.
+2. Recommended: install the app. In Chrome: **⋮ → Add to Home screen → Install**.
+   In Samsung Internet: **menu → Add page to → Home screen**. Then open it from
+   the new icon.
+3. Tap the **bell** at the top and switch on **Notifications on this device**.
+4. When the phone asks, tap **Allow**. Wait without leaving the page: the first
+   time it can take up to a minute.
+
+**iPhone and iPad (iOS 16.4 or later)**
+
+Notifications work only from the icon on the Home Screen, not in a Safari tab.
+
+1. Open the address of the app in **Safari**.
+2. Tap **Share** (the square with the arrow) **→ Add to Home Screen → Add**.
+3. Open **MyOclub** from the new icon and sign in again if asked.
+4. Tap the **bell** and switch on **Notifications on this device**.
+5. Tap **Allow**.
+
+**If it doesn't work**
+
+| What you see | What to do |
+|---|---|
+| The switch goes back to off, or "Notifications are blocked" (Android) | Allow notifications in two places. For the browser, and for MyOclub if it is listed: phone **Settings → Apps → (Chrome, Samsung Internet or MyOclub) → Notifications**. For the site: in Chrome tap the icon left of the address **→ Permissions → Notifications**; in Samsung Internet look for the app's address in the list of sites under the browser's notification settings. Then close the app, open it and try again. |
+| "Notifications are blocked" (iPhone) | **Settings → Notifications → MyOclub → Allow Notifications**. |
+| "Get notifications on this iPhone or iPad" | The app is open in the browser: open it from the Home Screen icon. |
+| The switch stays grey | Wait a minute, check the connection, then close and reopen the app. |
+| It still fails in Samsung Internet | Open the app in Chrome and install it from there. Remove the icon made by the other browser. |
+| Every notification arrives twice | They are on in two browsers of the same phone: switch them off in one. |
+
+Signing out stops the notifications on that device; they start again at the next
+sign-in. To stop them for good, switch off **Notifications on this device**. The
+messages always stay behind the bell.
 
 ### Trips
 
