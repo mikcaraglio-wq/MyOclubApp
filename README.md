@@ -103,12 +103,43 @@ One-time setup:
 4. In Supabase, **Authentication → URL Configuration**: set **Site URL** to the
    published address and add it to **Redirect URLs** followed by `/**`. Keep
    the `http://localhost:3000/**` entry for working on your computer.
-5. Emails: Supabase's built-in sender only reaches members of your Supabase
-   team, a few per hour. For a small test turn off **Confirm email**; before the
-   pilot set up your own SMTP (**Authentication → Emails → SMTP Settings**) and
-   turn it back on.
+5. Set up the [emails](#emails). Until then turn off **Confirm email** for a
+   small test.
 
 Make login links from the published app, not from localhost.
+
+## Emails
+
+Supabase sends the emails (password reset, sign-up confirmation), but its
+built-in sender only reaches members of your Supabase team, 2 per hour. To
+reach the club members, connect a mailbox:
+
+1. Use a Gmail account of the club. Turn on **2-Step Verification**, then create
+   an app password at <https://myaccount.google.com/apppasswords>. Any other
+   SMTP service (e.g. Brevo, Resend) works too.
+2. In Supabase open **Authentication → Emails → SMTP Settings**, turn on custom
+   SMTP and fill in: sender email = the Gmail address, sender name = `MyOclub`,
+   host `smtp.gmail.com`, port `465`, username = the Gmail address, password =
+   the app password. It is stored only in Supabase, never in this repository.
+3. Under **Authentication → Emails → Templates → Reset password** set the
+   subject to `MyOclub: your password code` and the body to:
+
+   ```html
+   <h2>New password</h2>
+   <p>Enter this code in the app to choose a new password:</p>
+   <p style="font-size:28px"><strong>{{ .Token }}</strong></p>
+   <p>If you did not ask for it, ignore this email.</p>
+   ```
+
+   The app asks for this code. The default template has only a link, which does
+   not work with the app.
+4. Test it: **Forgot password?** on the sign-in page, with an email that has a
+   login and is not in your Supabase team.
+5. Turn **Confirm email** back on (**Authentication → Sign In / Providers →
+   Email**).
+
+With its own SMTP the project may send 30 emails per hour at first; raise it
+under **Authentication → Rate Limits** if needed.
 
 ## Create your club (first time only)
 
@@ -443,9 +474,8 @@ Run the files you haven't run yet, in order, then restart the app.
 
 - **2027 rules:** check the categories when FISO publishes them.
 - **Elite:** decide how to handle the 40 Lista Base points.
-- **Forgot password:** the reset email signs the person in, but the app does not
-  yet ask for a new password. Needed before the pilot.
-- **Emails:** set up SMTP in Supabase and turn **Confirm email** back on before
+- **Emails:** set up SMTP and the reset template in Supabase (see
+  [Emails](#emails)) and turn **Confirm email** back on before
   the pilot.
 - **Make admin in advance:** today a person can be made admin only after their
   login is connected.

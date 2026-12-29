@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/models.dart';
 import '../ui/helpers.dart';
+import 'reset_password_screen.dart';
 
 /// Sign in, or create an account when the person comes from a login link
 /// ([invite]). Without a link there is no sign-up.
@@ -53,19 +54,12 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> _resetPassword() async {
-    final email = _email.text.trim();
-    if (email.isEmpty) {
-      showInfo(context, 'Type your email first.');
-      return;
-    }
-    try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email);
-      if (mounted) showInfo(context, 'Password reset email sent.');
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
+  void _resetPassword() => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ResetPasswordScreen(email: _email.text.trim()),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
