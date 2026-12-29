@@ -71,9 +71,10 @@ class Push {
     return PushState.on;
   }
 
-  static Future<void> disable() async {
+  static Future<PushState> disable() async {
     await NotificationRepo.instance.forgetDevice();
     await (await _subscription())?.unsubscribe().toDart;
+    return PushState.off;
   }
 
   /// When the app opens: links a device with notifications on to the person

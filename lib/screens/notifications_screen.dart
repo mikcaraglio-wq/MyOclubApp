@@ -48,10 +48,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _togglePush(bool on) async {
     // First of all: the browser wants the question right after the tap.
-    final change = on ? Push.enable() : Push.disable();
+    final Future<PushState> change = on ? Push.enable() : Push.disable();
     setState(() => _busy = true);
     try {
-      await change;
+      final result = await change;
+      // The question was closed, or the phone never showed it.
+      if (on && result == PushState.off && mounted) {
+        showInfo(context, 'Permission was not given. Allow notifications for '
+            'the browser in the phone settings, then try again.');
+      }
     } catch (e) {
       if (mounted) showError(context, e);
     }
