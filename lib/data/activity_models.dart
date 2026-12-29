@@ -220,6 +220,9 @@ class Activity {
   bool askTravel;
   bool askAccommodation;
 
+  /// Remind families that haven't answered, the day before registration closes.
+  bool remindRegistration;
+
   /// Where an imported race comes from, e.g. 'fiso:2027:3'.
   final String? externalRef;
 
@@ -244,6 +247,7 @@ class Activity {
     List<String>? categories,
     bool? askTravel,
     bool? askAccommodation,
+    this.remindRegistration = true,
     this.externalRef,
   })  : categories = categories ?? [],
         askTravel = askTravel ?? asksTravelByDefault(type),
@@ -359,6 +363,7 @@ class Activity {
       categories: ((r['categories'] as List?) ?? const []).cast<String>().toList(),
       askTravel: r['ask_travel'] as bool? ?? false,
       askAccommodation: r['ask_accommodation'] as bool? ?? false,
+      remindRegistration: r['remind_registration'] as bool? ?? true,
       externalRef: r['external_ref'] as String?,
     );
   }
@@ -384,6 +389,7 @@ class Activity {
         'categories': categories,
         'ask_travel': askTravel,
         'ask_accommodation': askAccommodation,
+        'remind_registration': remindRegistration,
         'external_ref': externalRef,
       };
 

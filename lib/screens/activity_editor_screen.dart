@@ -423,6 +423,14 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                     _dateTile('Registration opens', _a.regOpens, (d) => _a.regOpens = d),
                   if (!inTrip)
                     _dateTile('Registration closes', _a.regCloses, _a.setRegCloses),
+                  if (!inTrip && _a.regCloses != null)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Remind before registration closes'),
+                      subtitle: const Text('The day before, to families that have not answered'),
+                      value: _a.remindRegistration,
+                      onChanged: (v) => setState(() => _a.remindRegistration = v),
+                    ),
                   if (!simple && !inTrip)
                     _dateTile('Free cancellation until', _a.cancelDeadline,
                         (d) => _a.cancelDeadline = d),

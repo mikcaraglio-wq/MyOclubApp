@@ -48,7 +48,8 @@ questions(default_value, show_if) · polls · poll_responses · answers ·
 registrations(status registered/cancelled/cancelled_late/attended/no_show,
 coming_along = without taking part: no category, not in the capacity;
 type event: only yes/no, "no" = cancelled, see decline_event;
-notes, admin_note, same travel columns as trip_participants) · ledger_entries(trip_id, budget_id) · notifications · push_tokens · audit_log ·
+notes, admin_note, same travel columns as trip_participants) · ledger_entries(trip_id, budget_id) · notifications(dedupe_key = written once per person; pushed_at) ·
+push_tokens(one per device, Web Push) · audit_log ·
 view athlete_balances.
 
 **Ledger sign convention:** `amount > 0` = debit (athlete owes the club),
@@ -70,6 +71,15 @@ sum of `approved` entries. Members may only insert `pending` entries of kind
   (git-ignored), never in `supabase/migrations/`: the repo is public.
 - Children under 14: the parent creates the profile (Italian privacy law).
 
+## Notifications
+- Triggers and the hourly job `send_due_notifications()` (pg_cron) insert into
+  `notifications`; an insert wakes the Edge Function `send-push` through pg_net.
+  Insert many rows in one statement: each statement is one call.
+- `supabase/functions/` is deployed by hand in the Supabase dashboard.
+- `lib/ui/push.dart` uses browser APIs: don't import it from code used in tests.
+- Only three messages, chosen by the owner: registration opens, closes tomorrow,
+  budget closed.
+
 ## Code layout
 - `lib/data/` – models and all database calls (`repository.dart`,
   `activity_repository.dart`, …)
@@ -80,8 +90,8 @@ sum of `approved` entries. Members may only insert `pending` entries of kind
 1. Done – login, clubs, invite codes, families, athlete profiles
 2. Done – activities, custom forms, registration, cancellation, who's coming
 3. Done – payments and club balance (budgets, closing, "I've paid", approval)
-4. In progress – PDF/CSV reports done; next standalone polls, push
-   notifications and reminders
+4. In progress – PDF/CSV reports done; inbox, push notifications and reminders
+   being tested. Standalone polls postponed to a later step
 5. Pilot with the club (first test started), then open to other clubs
 
 ## Working agreements

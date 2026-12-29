@@ -237,6 +237,13 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
                       : 'Automatic: ${fmtDateTime(auto)} (from the first race)',
                   _t.regCloses,
                   (d) => _t.regCloses = d),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Remind before registration closes'),
+                subtitle: const Text('The day before, to families that have not answered'),
+                value: _t.remindRegistration,
+                onChanged: (v) => setState(() => _t.remindRegistration = v),
+              ),
               TravelQuestionSwitches(
                 travel: _t.askTravel,
                 accommodation: _t.askAccommodation,

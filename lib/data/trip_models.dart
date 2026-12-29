@@ -24,6 +24,9 @@ class Trip {
   /// Whether the registration asks about travel and accommodation.
   bool askTravel;
   bool askAccommodation;
+
+  /// Remind families that haven't answered, the day before registration closes.
+  bool remindRegistration;
   DateTime createdAt;
 
   /// The races, by date.
@@ -40,6 +43,7 @@ class Trip {
     this.status = 'draft',
     this.askTravel = true,
     this.askAccommodation = true,
+    this.remindRegistration = true,
     DateTime? createdAt,
     List<Activity>? races,
   })  : createdAt = createdAt ?? DateTime.now(),
@@ -85,6 +89,7 @@ class Trip {
       status: r['status'] as String,
       askTravel: r['ask_travel'] as bool? ?? true,
       askAccommodation: r['ask_accommodation'] as bool? ?? true,
+      remindRegistration: r['remind_registration'] as bool? ?? true,
       createdAt: _date(r['created_at']) ?? DateTime.now(),
       races: races,
     );
@@ -101,6 +106,7 @@ class Trip {
         'status': status,
         'ask_travel': askTravel,
         'ask_accommodation': askAccommodation,
+        'remind_registration': remindRegistration,
       };
 }
 

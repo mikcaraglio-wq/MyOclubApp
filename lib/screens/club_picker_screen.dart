@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../ui/helpers.dart';
+import '../ui/push.dart';
 import 'home_screen.dart';
 
 /// Lists the clubs the user belongs to. Opens the club directly when there
@@ -22,6 +23,8 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
   @override
   void initState() {
     super.initState();
+    // Not essential: a problem here must not disturb.
+    Push.refresh().ignore();
     _data = _load();
   }
 

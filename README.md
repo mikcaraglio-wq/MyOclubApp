@@ -25,7 +25,8 @@ the club balance. It's built with Flutter (installable web app) and Supabase.
   approval; printable budget. The app asks for no expected costs in advance.
 - Step 4, done so far: reports as CSV (Excel) and PDF – registrations of an
   activity or trip (for the FISO entries), balances, balance entries.
-- Next in step 4: standalone polls, push notifications and reminders.
+- Step 4, being tested: inbox, push notifications and reminders. Standalone
+  polls come later.
 - Step 5: pilot with the club (started), then open to other clubs.
 
 See [Open points](#open-points) for what is still undecided.
@@ -43,7 +44,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -141,6 +142,52 @@ reach the club members, connect a mailbox:
 With its own SMTP the project may send 30 emails per hour at first; raise it
 under **Authentication → Rate Limits** if needed.
 
+## Push notifications
+
+Without this setup the messages only appear in the app, behind the bell. With
+it they also reach phones and computers while the app is closed. No Firebase
+account is needed. Do it after running `0022_notifications.sql`.
+
+1. In a terminal make the key pair and a password. Keep the output in a
+   password manager; the private key and the password never go in this repository.
+
+   ```bash
+   npx web-push generate-vapid-keys
+   openssl rand -hex 32
+   ```
+
+2. In Supabase open **Edge Functions → Deploy a new function → Via Editor**.
+   Name it `send-push`, replace the code with the whole content of
+   `supabase/functions/send-push/index.ts` and deploy it.
+3. In the settings of the function turn off the **JWT verification**: the
+   function checks its own password instead.
+4. Under **Edge Functions → Secrets** add:
+   - `PUSH_SECRET`: the password of step 1
+   - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: the two keys
+   - `VAPID_SUBJECT`: the address of the published app (`https://…`)
+5. In the **SQL Editor** tell the database where the function is, with your
+   project's address and the same password. Run it once and don't save the query:
+
+   ```sql
+   select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co/functions/v1/send-push', 'push_function_url');
+   select vault.create_secret('THE-PASSWORD-OF-STEP-1', 'push_secret');
+   ```
+
+6. Give the app the **public** key: `VAPID_PUBLIC_KEY` in `env.json`, and on
+   GitHub as an Actions variable next to `SUPABASE_URL`. Then publish again.
+7. In the app tap the bell and switch on **Notifications on this device**. On
+   iPhone and iPad (iOS 16.4 or later) this works only after **Share → Add to
+   Home Screen**, opening the app from there.
+
+To test, publish an activity: the notification arrives within seconds. If not,
+look at the function's **Logs**, and at the answers it gave to the database:
+`select status_code, content, error_msg from net._http_response order by created desc limit 5;`
+
+Openings and reminders are checked every hour from 8:00 to 20:00, Italian time.
+
+Making a new key pair later means that everyone has to switch notifications on
+again.
+
 ## Create your club (first time only)
 
 1. In Supabase open **Authentication → Users → Add user → Create new user**,
@@ -193,6 +240,21 @@ under **Authentication → Rate Limits** if needed.
   the top of the activity. With **Register someone else** they register anyone
   in the club, e.g. a member without the app. People from outside the club are
   first added under **Manage** (for example in a family called "Ospiti").
+
+### Notifications and reminders
+
+The bell at the top opens the messages, kept for six months.
+
+| Message | Who gets it | When |
+|---|---|---|
+| Registration open, with its last day | Everyone in the club (*) | When registration opens: at once if you publish an activity that is already open, otherwise on its opening date (from 8:00) |
+| Registration closes tomorrow | Families with no answer yet (*) | The day before, at 8:00; not on the day registration opened. Can be switched off per activity or trip |
+| Amount to pay, or credit | The parents, one total per family | When the budget is closed |
+
+(*) Each person can switch these off with **Activities**. Drafts, like imported
+FISO races, are not announced until you open them. A trip is announced when it
+has a race. A child with a login gets no messages about money when a parent has
+a login.
 
 ### Trips
 
@@ -469,6 +531,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0019_coming_along.sql` | "Just coming along" in single activities; membership *Other* has no category in any activity | Run it before using the new app version. |
 | `0020_family_partners.sql` | Parents of a family see each other in the Family tab, register each other and report each other's payments | Existing families are updated at once. |
 | `0021_events.sql` | Events ask only "Taking part?" yes or no | Run it before using the new app version. Categories already entered for events are removed. |
+| `0022_notifications.sql` | Inbox, push notifications, registration reminders | Run it before using the new app version. Activities already open are not announced again. Then set up [push](#push-notifications). |
 
 ## Open points
 
@@ -485,6 +548,8 @@ Run the files you haven't run yet, in order, then restart the app.
 - **Families:** a person belongs to one family, and every parent in it sees every
   child in it. Separated parents with children from new partners don't fit yet.
 - **2027 entry fees:** check them when FISO publishes the 2027 rules.
+- **Notifications by email** for people without push: not done; they see the
+  messages when they open the app.
 - **Trips:** questions of their own (like the activity form) are not possible
   yet; the races' own form questions are not asked in a trip.
 

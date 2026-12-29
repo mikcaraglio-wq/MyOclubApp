@@ -4,7 +4,7 @@
 #
 # The connection settings come from the repository's Actions *variables*
 # SUPABASE_URL and SUPABASE_ANON_KEY (Settings → Secrets and variables →
-# Actions → Variables). Only the public anon/publishable key: never the
+# Actions → Variables), and VAPID_PUBLIC_KEY for push notifications. Only the public anon/publishable key: never the
 # service_role key. env.json stays out of the repository.
 
 name: Publish web app
@@ -44,13 +44,15 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }} # empty = no push
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
             echo "Set the Actions variables SUPABASE_URL and SUPABASE_ANON_KEY first."
             exit 1
           fi
           jq -n --arg url "$SUPABASE_URL" --arg key "$SUPABASE_ANON_KEY" \
-            '{SUPABASE_URL: $url, SUPABASE_ANON_KEY: $key}' > env.json
+            --arg vapid "$VAPID_PUBLIC_KEY" \
+            '{SUPABASE_URL: $url, SUPABASE_ANON_KEY: $key, VAPID_PUBLIC_KEY: $vapid}' > env.json
 
       # The app lives under /<repo-name>/ on GitHub Pages.
       - run: >

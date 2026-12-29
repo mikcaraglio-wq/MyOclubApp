@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/notification_repository.dart';
 import '../data/repository.dart';
 import '../ui/helpers.dart';
 import 'activities_screen.dart';
 import 'family_screen.dart';
 import 'manage_screen.dart';
+import 'notifications_screen.dart';
 
 /// Main screen inside one club: Activities, Family and (for admins) Manage.
 class HomeScreen extends StatefulWidget {
@@ -18,6 +20,36 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+
+  /// Messages not read yet, shown on the bell. Counted when the club opens,
+  /// when changing tab and when coming back to the app.
+  int _unread = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _countUnread);
+    _countUnread();
+  }
+
+  Future<void> _countUnread() async {
+    try {
+      final n = await NotificationRepo.instance.unreadCount(_m.clubId);
+      if (mounted) setState(() => _unread = n);
+    } catch (_) {
+      // Only a number on the bell: try again next time.
+    }
+  }
+
+  Future<void> _openNotifications(Membership m) async {
+    final tab = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => NotificationsScreen(membership: m),
+    ));
+    if (!mounted) return;
+    if (tab == 'family') setState(() => _tab = 1);
+    _countUnread();
+  }
 
   /// Kept in state so a rename from the Manage tab shows up everywhere.
   late Membership _m = widget.membership;
@@ -55,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     // Leaving the club or signing out ends the member view.
     if (_memberView) Repo.instance.stopMemberView();
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -79,6 +112,15 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(m.clubName),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: Badge.count(
+              count: _unread,
+              isLabelVisible: _unread > 0,
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            onPressed: () => _openNotifications(m),
+          ),
           if (m.isAdmin)
             IconButton(
               tooltip: 'View as a member',
@@ -107,7 +149,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          setState(() => _tab = i);
+          _countUnread();
+        },
         destinations: [
           const NavigationDestination(icon: Icon(Icons.event), label: 'Activities'),
           const NavigationDestination(icon: Icon(Icons.family_restroom), label: 'Family'),

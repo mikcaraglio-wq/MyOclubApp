@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/notification_repository.dart';
+
 /// Turns database and login errors into a short readable message.
 String errorText(Object e) {
   if (e is PostgrestException) return e.message;
@@ -127,6 +129,12 @@ String formatEuro(double v) => '€ ${v.abs().toStringAsFixed(2)}';
 /// the sign-in screen appears whatever page the user was on.
 Future<void> signOut(BuildContext context) async {
   Navigator.of(context).popUntil((route) => route.isFirst);
+  try {
+    // The next person on this device must not get these notifications.
+    await NotificationRepo.instance.forgetDevice();
+  } catch (_) {
+    // Offline: signing out matters more.
+  }
   try {
     await Supabase.instance.client.auth.signOut();
   } catch (e) {
