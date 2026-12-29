@@ -376,10 +376,6 @@ class Repo {
   Future<void> removeClubMember(String clubId, String accountId) => _db.rpc(
       'remove_club_member', params: {'p_club': clubId, 'p_account': accountId});
 
-  /// Deletes the club and everything in it. [name] must match exactly.
-  Future<void> deleteClub(String clubId, String name) =>
-      _db.rpc('delete_club', params: {'p_club': clubId, 'p_name': name});
-
   static String? _date(DateTime? d) => d == null
       ? null
       : '${d.year.toString().padLeft(4, '0')}-'

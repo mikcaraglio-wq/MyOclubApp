@@ -36,7 +36,7 @@ class _ClubPickerScreenState extends State<ClubPickerScreen> {
 
   void _reload() => setState(() { _data = _load(); });
 
-  /// Reloads on return, e.g. after the club was deleted.
+  /// Reloads on return, e.g. after the club was renamed.
   Future<void> _open(Membership m) async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => HomeScreen(membership: m)),

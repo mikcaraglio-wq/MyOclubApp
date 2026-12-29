@@ -12,7 +12,7 @@ import 'athlete_form_screen.dart';
 import 'family_detail_screen.dart';
 
 /// Admin tab: payments to approve, families (all profiles in the club),
-/// member roles, renaming and deleting the club.
+/// member roles, reports and renaming the club.
 class ManageScreen extends StatefulWidget {
   final String clubId;
   final String clubName;
@@ -173,25 +173,6 @@ class _ManageScreenState extends State<ManageScreen> {
     try {
       await _repo.renameClub(widget.clubId, name);
       widget.onRenamed(name);
-    } catch (e) {
-      if (mounted) showError(context, e);
-    }
-  }
-
-  /// Asks for the exact club name, then deletes everything.
-  Future<void> _deleteClub() async {
-    final name = await askText(context,
-        title: 'Delete ${widget.clubName}?',
-        label: 'Type the club name to confirm',
-        confirm: 'Delete the club');
-    if (name == null || !mounted) return;
-    if (name != widget.clubName) {
-      showInfo(context, 'The name does not match. Nothing was deleted.');
-      return;
-    }
-    try {
-      await _repo.deleteClub(widget.clubId, name);
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -360,20 +341,6 @@ class _ManageScreenState extends State<ManageScreen> {
                 title: Text(widget.clubName),
                 subtitle: const Text('Rename the club'),
                 onTap: _renameClub,
-              ),
-              const Divider(height: 32),
-              Text('Delete the club', style: text.titleMedium),
-              const Text('Deletes the club with all its people, families, '
-                  'activities, trips, registrations and balance. This cannot be undone.'),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error),
-                  icon: const Icon(Icons.delete_forever),
-                  label: Text('Delete ${widget.clubName}'),
-                  onPressed: _deleteClub,
-                ),
               ),
             ],
           ),

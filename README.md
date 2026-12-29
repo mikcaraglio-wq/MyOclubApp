@@ -44,7 +44,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -505,7 +505,18 @@ Every delete asks for confirmation and cannot be undone.
 | Person | Manage → family → person → bin icon | Deleted with their registrations; a connected login loses access. Refused if the person has entries in the club balance. |
 | Family | Manage → family → bin icon | Only when it is empty. |
 | Login | Manage → Connected logins → ⋮ → Remove from the club | Leaves the club and loses access; the profiles stay. You can't remove yourself, so the club always keeps an admin. |
-| Club | Manage → Delete the club | Type the exact club name. Everything in the club is deleted. |
+| Club | Not in the app: only the developers, in the Supabase SQL Editor (below) | Everything in the club is deleted. |
+
+**Deleting a club (developers only).** In the Supabase SQL Editor, first look at
+the clubs and copy the `id` of the right one, then delete it. Everything in it
+goes too: people, families, activities, trips, registrations and balance. The
+logins stay (**Authentication → Users**). It cannot be undone: export the
+balances first.
+
+```sql
+select id, name, created_at from clubs;
+delete from clubs where id = 'THE-CLUB-ID';
+```
 
 ## Families
 
@@ -572,6 +583,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0020_family_partners.sql` | Parents of a family see each other in the Family tab, register each other and report each other's payments | Existing families are updated at once. |
 | `0021_events.sql` | Events ask only "Taking part?" yes or no | Run it before using the new app version. Categories already entered for events are removed. |
 | `0022_notifications.sql` | Inbox, push notifications, registration reminders | Run it before using the new app version. Activities already open are not announced again. Then set up [push](#push-notifications). |
+| `0023_no_club_deletion.sql` | Admins can no longer delete the club | – |
 
 ## Open points
 
