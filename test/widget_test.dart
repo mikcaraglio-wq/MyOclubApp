@@ -281,9 +281,6 @@ void main() {
     expect(defaultEntryFee(4, 'M21'), 0); // agreed per race
     expect(defaultEntryFee(2, 'M21'), 0);
     expect(defaultEntryFee(null, 'M21'), 0);
-    expect(classLabel(['M45', 'M45']), 'M45');
-    expect(classLabel(['M45', 'MA']), 'Mixed classes');
-    expect(classLabel([null]), isNull);
   });
 
   test('Travel questions: default per type, unless changed by hand', () {
@@ -405,7 +402,8 @@ void main() {
       BudgetAccommodation(name: 'Hotel', total: 250),
     ]);
     b.drivers.single.$2
-      ..km = 300 // 300 × 0.21 = 63
+      ..km = 300 // 300 × 0.04 = 12
+      ..fuel = 51
       ..highway = 27; // car = 90
     expect(b.carsTotal, closeTo(90, 1e-9));
     expect(b.travelCost(anna), closeTo(30, 1e-9)); // 90 / 3
@@ -425,6 +423,140 @@ void main() {
     mario.drives = false;
     expect(b.carsTotal, 0);
     expect(b.carRefund(mario), 0);
+  });
+
+  test('The place to leave from comes from the postcode', () {
+    expect(departureFromAddress('Via Roma 1, 12011 Borgo San Dalmazzo (CN)'), 'cuneo');
+    for (final (cap, place) in [
+      ('12009', 'other'), ('12010', 'cuneo'), ('12100', 'cuneo'), ('12101', 'other'),
+      ('10009', 'other'), ('10010', 'torino'), ('10156', 'torino'), ('10157', 'other'),
+      ('06380', 'other'),
+    ]) {
+      expect(departureFromAddress('Via Roma 1 - $cap X'), place, reason: cap);
+    }
+    expect(departureFromAddress(null), 'other');
+    expect(departureFromAddress('Via Roma 120101'), 'other');
+    expect([for (final t in activityTypes.keys) if (hasDeparture(t)) t],
+        ['competition', 'camp', 'other']);
+
+    TravelForm form({TravelAnswers? previous, bool place = true}) => TravelForm(
+        asksTravel: true, asksAccommodation: false, isParent: true, asksPlace: place,
+        address: '10126 Torino', previous: previous);
+    expect(form().answers.departure, 'torino');
+    expect(form(previous: const TravelAnswers(departure: 'cuneo')).answers.departure, 'cuneo');
+    expect(form(place: false).answers.departure, isNull);
+    expect((form()..travels = false).answers.departure, isNull);
+  });
+
+  test('Cars are shared among people leaving from the same place', () {
+    BudgetLine line(String id, String place, {bool drives = false}) => BudgetLine(
+        athleteId: id, name: id, defaultTravel: 1, defaultDeparture: place,
+        defaultDrives: drives);
+    List<BudgetLine> lines() => [
+          line('A', 'torino', drives: true), line('B', 'cuneo'), line('C', 'torino'),
+          line('D', 'cuneo', drives: true), line('E', 'other'),
+        ];
+    final cars = {'A': BudgetCar('A', highway: 100), 'D': BudgetCar('D', highway: 60)};
+    final b = Budget(lines: lines(), cars: cars, hasDepartures: true);
+    List<String> order() => [for (final l in b.lines) l.name];
+    BudgetLine who(String n) => b.lines.firstWhere((l) => l.name == n);
+    expect(order(), ['B', 'D', 'A', 'C', 'E']);
+    expect([for (final l in b.lines) b.travelCost(l)], [30, 30, 50, 50, 0]);
+    who('E').departure = 'cuneo'; // changed by the admin
+    b.sortLines();
+    expect(order(), ['B', 'D', 'E', 'A', 'C']);
+    expect(b.travelCost(who('E')), 20);
+    b.fixDepartures();
+    expect(who('A').toRow('b')['departure'], 'torino');
+
+    // Not travelling with the club: last, whatever the place. Someone whose
+    // car drives athletes stays in the group.
+    who('B').travel = 0;
+    who('D').travel = 0;
+    b.sortLines();
+    expect(order(), ['D', 'E', 'A', 'C', 'B']);
+    expect((who('B').isTravelling, who('D').isTravelling), (false, true));
+    expect(b.travelCost(who('E')), 60);
+
+    // Without places (trainings, events): all cars among everyone, by name.
+    final t = Budget(lines: lines(), cars: cars);
+    expect([for (final l in t.lines) l.name], ['A', 'B', 'C', 'D', 'E']);
+    expect(t.travelCost(t.lines.first), 32);
+  });
+
+  test('The waiver from the club goes to those with the right', () {
+    expect([for (final y in [2006, 2007, 2015, null]) isJunior(y, 2027)],
+        [false, true, true, false]);
+    List<BudgetLine> lines() => [
+          BudgetLine(athleteId: 'a', name: 'A', hasWaiverRight: true, defaultEntryFee: 15),
+          BudgetLine(athleteId: 'b', name: 'B', defaultEntryFee: 15)..waiver = 9,
+        ];
+    final b = Budget(lines: lines(), juniorWaiver: 5);
+    expect([for (final l in b.lines) l.waiver], [5, 0]);
+    b.juniorWaiver = 7;
+    expect([for (final l in b.lines) b.total(l)], [8, 15]);
+    // A closed budget keeps the waivers it was closed with.
+    final closed = Budget(lines: lines(), status: 'final');
+    expect([for (final l in closed.lines) l.waiver], [0, 9]);
+  });
+
+  test('Blocks, who paid, and the cost for the club', () {
+    BudgetLine line(String id, {bool waiver = false, bool late = false}) => BudgetLine(
+        athleteId: id, name: id, defaultEntryFee: 10, defaultAccommodation: late ? 0 : 1,
+        hasWaiverRight: waiver, cancelledLate: late);
+    final hut = BudgetAccommodation(name: 'Hut', total: 90);
+    final hotel = BudgetAccommodation(name: 'Hotel', total: 30);
+    final dinner = BudgetBlock(name: 'Dinner', clubAmount: 20);
+    final b = Budget(
+        lines: [line('A'), line('B', waiver: true), line('C', late: true)],
+        accommodations: [hut, hotel], blocks: [dinner], juniorWaiver: 5);
+    BudgetLine who(String id) => b.lines.firstWhere((l) => l.athleteId == id);
+
+    b.setPayer(hut, 'A');
+    b.setPayer(hotel, 'Z', name: 'Z'); // not registered: gets a line
+    who('B').blockOwed[dinner.id] = 10;
+    expect(b.blockTotal(dinner), 30);
+    // C cancelled and Z is not registered: their weight is 0.
+    expect([for (final l in b.lines) b.blockCost(dinner, l)], [15, 15, 0, 0]);
+    expect(b.total(who('A')), 10 + 60 + 15 - 90);
+    expect(b.total(who('B')), 10 + 60 + 15 - 5 - 10);
+    expect(b.total(who('Z')), -30);
+
+    // The club: 30 fees + 20 dinner, the waiver is what it doesn't get back.
+    expect((b.clubPaid, b.clubCost, b.notShared), (50, 5, 0));
+    expect(b.expenses, 30 + 120 + 30);
+    for (final l in b.lines) {
+      l.blockWeights[dinner.id] = 0;
+    }
+    expect((b.clubCost, b.notShared), (35, 30));
+    who('A').blockWeights[dinner.id] = 1;
+
+    final d = BudgetDetails.fromJson(
+        b.balanceLines()[1]['details'] as Map<String, dynamic>);
+    expect(d.describe((v) => v.toStringAsFixed(0)),
+        ['Entry fee 10', 'Accommodation 60', 'Waiver − 5', 'Dinner you paid − 10']);
+
+    b.setPayer(hotel, null);
+    expect([for (final l in b.lines) l.name], ['A', 'B', 'C']);
+    b.removeBlock(dinner);
+    expect(who('B').toRow('x')['blocks'], isEmpty);
+  });
+
+  test('A trip budget has one entry fee per race', () {
+    // Entered in r1 and r2, not in r3.
+    final a = BudgetLine(athleteId: 'a', name: 'A', defaultRaceFees: {'r1': 15, 'r2': 7});
+    expect(a.fee, 22);
+    a.raceFees['r1'] = 10; // typed by the admin
+    a.raceFees['r3'] = 5; // entered on the spot
+    expect(a.raceFee('r1'), 10);
+    expect(a.raceFee('r2'), 7);
+    expect(a.fee, 22);
+    expect(a.toRow('b')['race_fees'], {'r1': 10, 'r3': 5});
+    a.raceFees['r2'] = 0; // 0 is a fee too, not "use the default"
+    expect(a.fee, 15);
+    a.raceFees.clear();
+    expect(a.fee, 22);
+    expect(Budget(lines: [a]).balanceLines().first['amount'], 22);
   });
 
   test('Closing a budget writes rounded totals with their details', () {

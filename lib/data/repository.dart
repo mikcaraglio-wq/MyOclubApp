@@ -120,8 +120,27 @@ class Repo {
   Future<Map<String, Athlete>> clubPeopleById(String clubId) async =>
       {for (final a in await clubPeople(clubId)) a.id: a};
 
+  /// Admin only: the right for the club waiver chosen by an admin. Null =
+  /// default (juniors, see [isJunior]).
+  Future<bool?> clubWaiver(String athleteId) async {
+    final row = await _db
+        .from('athlete_admin')
+        .select('club_waiver')
+        .eq('athlete_id', athleteId)
+        .maybeSingle();
+    return row?['club_waiver'] as bool?;
+  }
+
+  /// Admin only. Null = back to the default.
+  Future<void> setClubWaiver(String athleteId, bool? value) => value == null
+      ? _db.from('athlete_admin').delete().eq('athlete_id', athleteId)
+      : _db
+          .from('athlete_admin')
+          .upsert({'athlete_id': athleteId, 'club_waiver': value});
+
   /// Admin only: adds a person to a family, or changes one when [id] is set.
-  Future<void> saveAthlete({
+  /// Returns the person's id.
+  Future<String> saveAthlete({
     String? id,
     required String clubId,
     required String familyId,
@@ -158,12 +177,15 @@ class Repo {
       'category': category,
     };
     if (id == null) {
-      await _db
+      final row = await _db
           .from('athletes')
-          .insert({...values, 'club_id': clubId, 'created_by': _uid});
-    } else {
-      await _db.from('athletes').update(values).eq('id', id);
+          .insert({...values, 'club_id': clubId, 'created_by': _uid})
+          .select('id')
+          .single();
+      return row['id'] as String;
     }
+    await _db.from('athletes').update(values).eq('id', id);
+    return id;
   }
 
   /// The one profile field members may change (own or their children's).

@@ -64,6 +64,8 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
       asksTravel: widget.trip.askTravel,
       asksAccommodation: widget.trip.askAccommodation,
       isParent: !a.isChild,
+      asksPlace: true,
+      address: a.address,
       previous: active ? e.travel : null,
     );
     _notes = TextEditingController(text: active ? (e.notes ?? '') : '');

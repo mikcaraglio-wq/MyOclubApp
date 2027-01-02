@@ -6,6 +6,26 @@ bool asksTravelByDefault(String type) => type == 'competition' || type == 'camp'
 /// accommodation.
 bool asksAccommodationByDefault(String type) => type == 'camp';
 
+/// Where people leave from (code in the database → label), in the order used
+/// by the budget.
+const departures = {'cuneo': 'Cuneo/Borgo', 'torino': 'Torino', 'other': 'Other'};
+
+/// Whether an activity of [type] has a place to leave from. Trips always do.
+bool hasDeparture(String type) => type != 'training' && type != 'event';
+
+/// The place proposed for a person, from the postcode (CAP) in their address:
+/// province of Cuneo 12010–12100, province of Torino 10010–10156, otherwise
+/// (also without an address) "other".
+String departureFromAddress(String? address) {
+  // The last number of five digits: the CAP comes after the street.
+  final found = RegExp(r'(?<!\d)\d{5}(?!\d)').allMatches(address ?? '');
+  if (found.isEmpty) return 'other';
+  final cap = int.parse(found.last[0]!);
+  if (cap >= 12010 && cap <= 12100) return 'cuneo';
+  if (cap >= 10010 && cap <= 10156) return 'torino';
+  return 'other';
+}
+
 /// What a person answered about travel and accommodation when registering for
 /// a trip or an activity. The budget takes its default values from here.
 class TravelAnswers {
@@ -20,14 +40,23 @@ class TravelAnswers {
   /// before this was asked.
   final int? carSeats;
 
+  /// A key of [departures]. Null = not asked, or registered before this was
+  /// asked.
+  final String? departure;
+
   const TravelAnswers(
-      {this.withClub, this.accommodation, this.drivesCar = false, this.carSeats});
+      {this.withClub,
+      this.accommodation,
+      this.drivesCar = false,
+      this.carSeats,
+      this.departure});
 
   factory TravelAnswers.fromRow(Map<String, dynamic> r) => TravelAnswers(
         withClub: r['travels_with_club'] as bool?,
         accommodation: r['accommodation_with_club'] as bool?,
         drivesCar: r['drives_car'] as bool? ?? false,
         carSeats: r['car_seats'] as int?,
+        departure: r['departure'] as String?,
       );
 
   /// Parameters of register_trip and register_athlete.
@@ -36,6 +65,7 @@ class TravelAnswers {
         'p_accommodation': accommodation,
         'p_drives': drivesCar,
         'p_car_seats': carSeats,
+        'p_departure': departure,
       };
 
   String get carText =>
@@ -44,6 +74,7 @@ class TravelAnswers {
   /// Readable text; empty when nothing was asked.
   String describe() => [
         if (withClub != null) withClub! ? 'Travels with the club' : 'Own travel',
+        if (departure != null) 'Leaves from: ${departures[departure]}',
         if (drivesCar) carText,
         if (accommodation != null)
           accommodation! ? 'Club accommodation' : 'Own accommodation',
@@ -78,22 +109,33 @@ class TravelForm {
   /// Only parents are asked for their car.
   final bool isParent;
 
+  /// The place to leave from is asked (see [hasDeparture]).
+  final bool asksPlace;
+
   bool travels;
   bool accommodation;
   bool drives;
   int? carSeats;
 
+  /// A key of [departures].
+  String departure;
+
   /// [previous]: the answers of a registration that is being changed.
+  /// [address]: the person's address, for the place proposed.
   TravelForm({
     required this.asksTravel,
     required this.asksAccommodation,
     required this.isParent,
+    this.asksPlace = false,
+    String? address,
     TravelAnswers? previous,
   })  : travels = previous?.withClub ?? true,
         accommodation = previous?.accommodation ?? true,
         drives = previous?.drivesCar ?? false,
-        carSeats = previous?.carSeats;
+        carSeats = previous?.carSeats,
+        departure = previous?.departure ?? departureFromAddress(address);
 
+  bool get asksDeparture => asksPlace && asksTravel && travels;
   bool get asksCar => asksTravel && travels && isParent;
   bool get asksCarSeats => asksCar && drives;
   bool get isComplete => !asksCarSeats || carSeats != null;
@@ -104,5 +146,6 @@ class TravelForm {
         accommodation: asksAccommodation ? accommodation : null,
         drivesCar: asksCarSeats,
         carSeats: asksCarSeats ? carSeats : null,
+        departure: asksDeparture ? departure : null,
       );
 }

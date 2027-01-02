@@ -44,7 +44,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, `0024_budget_race_fees.sql`, `0025_departure.sql`, `0026_club_waiver.sql`, `0027_car_fuel.sql`, `0028_budget_blocks.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -333,6 +333,10 @@ under *Registration* (trips) or *Registration form* (activities):
 Members are then asked:
 
 - **Travelling with the club?** (yes unless changed)
+  - if yes, in trips and activities other than trainings and events:
+    **Where do you leave from?** Cuneo/Borgo, Torino or Other. The app proposes it
+    from the postcode in the person's address: 12010–12100 Cuneo/Borgo,
+    10010–10156 Torino, anything else (or no address) Other
   - if yes, adults of the family only: **Can you put your car?** (no unless changed)
     - if yes: **How many places on your car (including you)?**
 - **Accommodation with the club?** (yes unless changed)
@@ -421,21 +425,45 @@ the real costs entered afterwards.
 **People** – everyone registered, also late cancellations (the club still pays
 their entry fees). An empty field uses the default shown in grey.
 
+The columns are in blocks, separated by a line: entry, travel, accommodation,
+your own blocks, total.
+
 | Column | Default | |
 |---|---|---|
-| Class | from the registrations; "Mixed classes" if they differ by day | |
+| Class | from the registrations. Trips have one column per race; "–" = no class, or not taking part | |
+| Due: entry fee | the FISO fee (below). Trips have one column per race; "–" = not entered in that race | you can type a fee there too, e.g. for an entry on the spot |
+| Owed: waiver | the **waiver from the club** (below) if they have the right, else 0 | not editable here |
+| Leaves from | from the registration, otherwise from the postcode of their address | people are grouped and coloured by it; those not travelling with the club (travel 0 and no car) are at the end, without colour. Not in trainings and events |
 | Travel 0–1, Accom. 0–1 | 1 if they said yes at registration, else 0 | e.g. 0.5 for half the trip, or a baby |
 | Car | their answer to "Can you put your car?" | |
-| Due: entry fee | sum of the FISO fees of their races (below) | |
-| Due: travel | cost of all cars × their travel share ÷ sum of travel shares | |
-| Due: accom. | total of all accommodations × their share ÷ sum of shares | |
-| Due: other | 0 | e.g. a dinner or a club shirt |
-| Owed: waiver, other | 0 | |
+| Due: travel | cost of the cars leaving from the same place × their travel share ÷ sum of the travel shares of that place | in trainings and events: all cars, everyone |
 | Owed: car | the cost of their car, if it drove athletes | |
+| Due: accom. | total of all accommodations × their share ÷ sum of shares | |
+| Owed: accom. | the accommodations they paid (see below) | |
 | Total | due − owed: **red** = owes the club, **green** = the club owes them | |
 
-**Cars** – km × € per km (default 0.21) + highway + other, for each person whose
-car drove athletes. **Accommodation** – one line per place, with its total cost.
+**Add block** adds another cost, e.g. a dinner (at most 10), with three columns:
+**Owed** = what the person paid for it, **Weight 0–1** (1 unless changed, 0 for
+late cancellations) and **Due** = everything paid for it, by the people and the
+club, × their weight ÷ sum of weights. The **⋮** in its heading renames or removes
+it. The blocks replace the old columns "Due: other" and "Owed: other", which
+still appear in budgets that used them.
+
+**Club** – the brown row: what the club paid (entry fees, accommodations not paid
+by a person, and its part of each block, typed there), what comes back from the
+people, and the cost left to the club. That cost is the waivers; a warning
+appears if it also includes costs nobody shares. All expenses = what the people
+pay in the end + the cost for the club.
+
+**Waiver from the club** – one amount, given once per budget to each person with the
+**Right for club waiver at competitions** in their profile. By default juniors
+(M/W20 or younger in the year of the trip or activity) have it; an admin can
+switch it on or off for anyone under **Manage** → person. Only admins see it.
+
+**Cars** – km × € per km (default 0.04, without fuel) + fuel + highway + other, for each person whose
+car drove athletes. **Accommodation** – one line per place, with its total
+cost and who paid it: the club, or anyone with a profile. Someone who is not
+registered then gets a row in the people table.
 
 Default entry fee per race, from the FISO *Regolamento Gare 2026 CO*: **level 3**
 € 7 for M/W10–16 and the white and yellow courses, € 15 for every other
@@ -584,6 +612,11 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0021_events.sql` | Events ask only "Taking part?" yes or no | Run it before using the new app version. Categories already entered for events are removed. |
 | `0022_notifications.sql` | Inbox, push notifications, registration reminders | Run it before using the new app version. Activities already open are not announced again. Then set up [push](#push-notifications). |
 | `0023_no_club_deletion.sql` | Admins can no longer delete the club | – |
+| `0024_budget_race_fees.sql` | One entry fee per race in the budget of a trip | Run it before using the new app version. Fees already typed for a trip are split evenly among the person's races (the total stays the same): check them in budgets that are still drafts. |
+| `0025_departure.sql` | Where people leave from; car costs shared by place in the budget | Run it before using the new app version. Draft budgets are worked out again by place; budgets already closed don't change unless you reopen them. |
+| `0026_club_waiver.sql` | Right for the club waiver in the profile (admins only); waiver from the club in the budget | Run it before using the new app version. Waivers typed by hand in budgets still in draft are replaced by the new amount: enter it there. Closed budgets keep theirs unless you reopen them. |
+| `0027_car_fuel.sql` | Fuel of each car in the budget; default € 0.04 per km | Run it before using the new app version. In draft budgets, cars that already have km keep € 0.21: check them. |
+| `0028_budget_blocks.sql` | Who paid for an accommodation, blocks of other costs and the club's row in the budget | Run it before using the new app version. |
 
 ## Open points
 

@@ -51,4 +51,24 @@ void main() {
     _keep('budget.pdf', bytes);
     expect(latin1.decode(bytes), startsWith('%PDF-'));
   });
+
+  test('The budget of a trip with several races makes a PDF', () {
+    final b = Budget(hasClasses: false, hasDepartures: true, blocks: [
+      for (var i = 1; i <= 10; i++) BudgetBlock(name: 'Dinner $i', clubAmount: 10.0 * i),
+    ], accommodations: [
+      BudgetAccommodation(name: 'Hut', total: 90, paidBy: 'b'),
+    ], races: [
+      for (var i = 1; i <= 4; i++)
+        BudgetRace(id: 'r$i', title: 'Coppa Italia $i – Middle', date: DateTime(2027, 5, i)),
+    ], lines: [
+      BudgetLine(athleteId: 'a', name: 'Verdi Anna', raceClasses: {'r1': 'W14', 'r2': 'W16'},
+          defaultTravel: 1, defaultRaceFees: {'r1': 7, 'r2': 7}, raceFees: {'r3': 12.5}, defaultDeparture: 'torino',
+          defaultDrives: true),
+      BudgetLine(athleteId: 'b', name: 'Rossi Ugo', defaultDeparture: 'cuneo'),
+      BudgetLine(athleteId: 'c', name: 'Neri Eva'),
+    ]);
+    final bytes = budgetPdf(b, title: 'Coppa Italia', clubName: 'Club');
+    _keep('trip_budget.pdf', bytes);
+    expect(latin1.decode(bytes), startsWith('%PDF-'));
+  });
 }

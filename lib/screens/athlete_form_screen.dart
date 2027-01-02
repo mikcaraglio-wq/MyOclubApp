@@ -45,6 +45,19 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   late final Future<List<Family>> _families;
   bool _busy = false;
 
+  /// Right for the club waiver chosen by an admin, null = default (juniors).
+  bool? _waiver;
+  bool _waiverLoaded = false;
+
+  /// Saved only when changed here.
+  bool _waiverChanged = false;
+
+  /// The id given to a new person, if saving stopped after creating them.
+  String? _savedId;
+
+  bool get _isJunior =>
+      isJunior(int.tryParse(_birthYear.text.trim()), DateTime.now().year);
+
   bool get _isNew => widget.athlete == null;
 
   @override
@@ -67,6 +80,21 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     _participates = a?.participates ?? true;
     _membership = a?.membership;
     _families = Repo.instance.families(widget.clubId);
+    _loadWaiver();
+  }
+
+  Future<void> _loadWaiver() async {
+    try {
+      final id = widget.athlete?.id;
+      final value = id == null ? null : await Repo.instance.clubWaiver(id);
+      if (!mounted) return;
+      setState(() {
+        _waiver = value;
+        _waiverLoaded = true;
+      });
+    } catch (e) {
+      if (mounted) showError(context, e); // the switch stays disabled
+    }
   }
 
   String? _opt(TextEditingController c) =>
@@ -89,8 +117,8 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
     final repo = Repo.instance;
     final birthYear = int.tryParse(_birthYear.text.trim());
     try {
-      await repo.saveAthlete(
-        id: widget.athlete?.id,
+      _savedId = await repo.saveAthlete(
+        id: widget.athlete?.id ?? _savedId,
         clubId: widget.clubId,
         familyId: _familyId,
         familyRole: _role,
@@ -108,6 +136,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
         medicalCertExpiry: _medicalExpiry,
         category: _opt(_category),
       );
+      if (_waiverChanged) await repo.setClubWaiver(_savedId!, _waiver);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -206,6 +235,19 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               value: _participates,
               onChanged: (v) => setState(() => _participates = v),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Right for club waiver at competitions'),
+              subtitle: const Text('Only admins see this. Yes for juniors (M/W20 or '
+                  'younger) unless you change it'),
+              value: _waiver ?? _isJunior,
+              onChanged: !_waiverLoaded
+                  ? null
+                  : (v) => setState(() {
+                        _waiver = v == _isJunior ? null : v;
+                        _waiverChanged = true;
+                      }),
+            ),
             DropdownButtonFormField<String>(
               initialValue: _membership,
               isExpanded: true,
@@ -244,6 +286,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               controller: _birthYear,
               decoration: const InputDecoration(labelText: 'Birth year'),
               keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}), // may change the club waiver
               validator: (v) {
                 final t = (v ?? '').trim();
                 if (t.isEmpty && !_participates) return null;

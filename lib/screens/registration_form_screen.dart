@@ -77,6 +77,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       asksTravel: widget.activity.askTravel,
       asksAccommodation: widget.activity.askAccommodation,
       isParent: !a.isChild,
+      asksPlace: hasDeparture(widget.activity.type),
+      address: a.address,
       previous: active ? r.travel : null,
     );
 

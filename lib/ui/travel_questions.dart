@@ -39,6 +39,21 @@ class TravelQuestions extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (f.asksTravel)
         _yesNo('Travelling with the club?', f.travels, (v) => f.travels = v),
+      if (f.asksDeparture)
+        DropdownButtonFormField<String>(
+          initialValue: f.departure,
+          decoration: const InputDecoration(
+              labelText: 'Where do you leave from?',
+              helperText: 'Proposed from the address in the profile'),
+          items: [
+            for (final d in departures.entries)
+              DropdownMenuItem(value: d.key, child: Text(d.value)),
+          ],
+          onChanged: (v) {
+            f.departure = v!;
+            onChanged();
+          },
+        ),
       if (f.asksCar) _yesNo('Can you put your car?', f.drives, (v) => f.drives = v),
       if (f.asksCarSeats)
         DropdownButtonFormField<int>(
@@ -80,8 +95,8 @@ class TravelQuestionSwitches extends StatelessWidget {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Add questions about travel?'),
-        subtitle: const Text('Travelling with the club; for parents also their car '
-            'and its places'),
+        subtitle: const Text('Travelling with the club and where from (not in trainings '
+            'and events); for parents also their car and its places'),
         value: travel,
         onChanged: onTravel,
       ),

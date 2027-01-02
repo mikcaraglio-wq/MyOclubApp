@@ -80,16 +80,23 @@ List<Object?> _personCells(Athlete? a, {required String fallbackName, String? si
     ];
 
 /// Travel and accommodation columns, only for the questions that are asked.
-List<String> _travelHeader(bool travel, bool accommodation) => [
-      if (travel) ...['Travels with the club', 'Places in their car'],
+/// [place]: whether people are asked where they leave from.
+List<String> _travelHeader(bool travel, bool accommodation, {required bool place}) => [
+      if (travel) ...[
+        'Travels with the club',
+        if (place) 'Leaves from',
+        'Places in their car',
+      ],
       if (accommodation) 'Accommodation with the club',
     ];
 
-List<Object?> _travelCells(TravelAnswers t, bool travel, bool accommodation) {
+List<Object?> _travelCells(TravelAnswers t, bool travel, bool accommodation,
+    {required bool place}) {
   String yesNo(bool? v) => v == null ? '' : (v ? 'yes' : 'no');
   return [
     if (travel) ...[
       yesNo(t.withClub),
+      if (place) departures[t.departure],
       // "yes" for registrations made before the places were asked.
       t.drivesCar ? (t.carSeats?.toString() ?? 'yes') : null,
     ],
@@ -128,7 +135,8 @@ Report activityReport(Activity activity, List<Question> questions,
     // An event has no SI card and no category.
     header: [
         if (event) ..._personHeader.take(5) else ...[..._personHeader, 'Category'],
-        ..._travelHeader(activity.askTravel, activity.askAccommodation),
+        ..._travelHeader(activity.askTravel, activity.askAccommodation,
+            place: hasDeparture(activity.type)),
         'Note', 'Direttivo note',
         for (final q in questions) q.label],
     rows: [
@@ -140,7 +148,8 @@ Report activityReport(Activity activity, List<Question> questions,
             r.comingAlong
                 ? comingAlongLabel
                 : r.category == null ? null : categoryLabel(r.category!),
-          ..._travelCells(r.travel, activity.askTravel, activity.askAccommodation),
+          ..._travelCells(r.travel, activity.askTravel, activity.askAccommodation,
+              place: hasDeparture(activity.type)),
           r.notes,
           r.adminNote,
           for (final q in questions)
@@ -166,7 +175,7 @@ Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> p
     header: [
       ..._personHeader,
       for (final r in trip.races) '${r.title} (${_date(r.startsAt)})',
-      ..._travelHeader(trip.askTravel, trip.askAccommodation),
+      ..._travelHeader(trip.askTravel, trip.askAccommodation, place: true),
       'Note', 'Direttivo note',
     ],
     rows: [
@@ -177,7 +186,7 @@ Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> p
             p.races.containsKey(r.id)
                 ? (p.races[r.id] == null ? '✓' : categoryLabel(p.races[r.id]!))
                 : null,
-          ..._travelCells(p.travel, trip.askTravel, trip.askAccommodation),
+          ..._travelCells(p.travel, trip.askTravel, trip.askAccommodation, place: true),
           p.notes,
           p.adminNote,
         ],

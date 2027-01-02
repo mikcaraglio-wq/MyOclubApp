@@ -32,6 +32,10 @@ class Membership {
   }
 }
 
+/// Juniors run in M/W20 or younger: the age reached in [year] counts. They
+/// have the right for the club waiver unless an admin chose otherwise.
+bool isJunior(int? birthYear, int year) => birthYear != null && year - birthYear <= 20;
+
 /// Whether a person has connected a login to their profile.
 enum LoginStatus { none, linkSent, connected }
 

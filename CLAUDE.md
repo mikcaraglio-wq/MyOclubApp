@@ -32,7 +32,8 @@ browser reload button.
 
 ## Data model (short)
 accounts · platform_admins · clubs · club_members(role admin/member) ·
-athletes · athlete_access(relation self/guardian/partner = other
+athletes · athlete_admin(admins only; club_waiver, no row = default: juniors) ·
+athlete_access(relation self/guardian/partner = other
 parent, like guardian but no login link; can_edit) · invites ·
 activities(cancel_deadline, categories, trip_id, ask_travel,
 ask_accommodation, status
@@ -40,10 +41,10 @@ draft/open/closed/completed/archived) · trips(reg_opens, reg_closes null =
 automatic from the first race, ask_travel, ask_accommodation, status pushed
 to its races) ·
 trip_participants(travels_with_club, accommodation_with_club: null = not
-asked; drives_car, car_seats,
+asked; departure cuneo/torino/other; drives_car, car_seats,
 notes, admin_note) · category_rules · budgets(per trip or single activity,
-admin only, status draft/final; closing writes ledger entries) · budget_people(overrides: null = default) · budget_cars ·
-budget_accommodations ·
+admin only, status draft/final; junior_waiver → budget_people.waiver; closing writes ledger entries) · budget_people(overrides: null = default; departure groups the car costs; race_fees = per race of a trip, entry_fee = single activity; blocks = paid and weight per block) · budget_cars ·
+budget_accommodations(paid_by null = club) · budget_blocks(other costs, max 10) ·
 questions(default_value, show_if) · polls · poll_responses · answers ·
 registrations(status registered/cancelled/cancelled_late/attended/no_show,
 coming_along = without taking part: no category, not in the capacity;

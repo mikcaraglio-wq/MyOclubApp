@@ -23,6 +23,12 @@ class PdfTable {
   /// From this column on, text is aligned right too (amounts always are).
   final int? rightFrom;
 
+  /// The background of each row as 0xRRGGBB, null = white.
+  final List<int?>? rowColors;
+
+  /// Columns with a thick line on their left, between blocks of columns.
+  final Set<int> blockStarts;
+
   const PdfTable({
     this.heading,
     this.note,
@@ -30,6 +36,8 @@ class PdfTable {
     required this.rows,
     this.footer,
     this.rightFrom,
+    this.rowColors,
+    this.blockStarts = const {},
   });
 }
 
@@ -105,8 +113,8 @@ class _PdfWriter {
 
     void header() => _row(t, t.header, widths!, size, bold: true, fill: true);
     header();
-    for (final r in t.rows) {
-      _row(t, r, widths, size, onNewPage: header);
+    for (final (i, r) in t.rows.indexed) {
+      _row(t, r, widths, size, color: t.rowColors?[i], onNewPage: header);
     }
     if (t.footer != null) _row(t, t.footer!, widths, size, bold: true, onNewPage: header);
   }
@@ -145,7 +153,7 @@ class _PdfWriter {
   }
 
   void _row(PdfTable t, List<Object?> cells, List<double> widths, double size,
-      {bool bold = false, bool fill = false, void Function()? onNewPage}) {
+      {bool bold = false, bool fill = false, int? color, void Function()? onNewPage}) {
     final lineHeight = size * 1.25;
     final lines = [
       for (var i = 0; i < cells.length; i++)
@@ -165,8 +173,16 @@ class _PdfWriter {
       var x = _margin;
       for (var i = 0; i < cells.length; i++) {
         final box = '${_n(x)} ${_n(height - _y - h)} ${_n(widths[i])} ${_n(h)} re';
+        if (color != null) {
+          String part(int shift) => _n(((color >> shift) & 0xFF) / 255);
+          _pages.last.writeln('${part(16)} ${part(8)} ${part(0)} rg $box f 0 g');
+        }
         if (fill) _pages.last.writeln('0.87 g $box f 0 g');
         _pages.last.writeln('0.6 G 0.5 w $box S');
+        if (t.blockStarts.contains(i)) {
+          _pages.last.writeln('0.2 G 1.2 w ${_n(x)} ${_n(height - _y)} m '
+              '${_n(x)} ${_n(height - _y - h)} l S');
+        }
         final right = cells[i] is double || i >= (t.rightFrom ?? cells.length);
         for (var l = from; l < min(from + n, lines[i].length); l++) {
           final s = lines[i][l];
