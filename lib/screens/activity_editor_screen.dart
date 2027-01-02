@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/travel_questions.dart';
@@ -81,11 +82,11 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
     if (!_form.currentState!.validate()) return;
     for (final q in _questions) {
       if (q.label.trim().isEmpty) {
-        showInfo(context, 'Every question needs a text.');
+        showInfo(context, tr('Every question needs a text.'));
         return;
       }
       if ((q.type == 'single' || q.type == 'multi') && q.options.length < 2) {
-        showInfo(context, '"${q.label}" needs at least two options.');
+        showInfo(context, tr('"{0}" needs at least two options.', [q.label]));
         return;
       }
     }
@@ -120,9 +121,9 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
   /// Returns false to the caller, which then closes the activity too.
   Future<void> _delete() async {
     final ok = await confirmDelete(context,
-        title: 'Delete ${_a.title}?',
-        message: 'The activity is deleted with all its registrations and answers. '
-            'This cannot be undone.');
+        title: tr('Delete {0}?', [_a.title]),
+        message: tr('The activity is deleted with all its registrations and answers. '
+            'This cannot be undone.'));
     if (!ok) return;
     setState(() => _busy = true);
     try {
@@ -148,12 +149,12 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
 
     return [
       const SizedBox(height: 16),
-      Text('Race categories', style: text.titleMedium),
+      Text(tr('Race categories'), style: text.titleMedium),
       DropdownButtonFormField<String?>(
         initialValue: _a.raceKind,
-        decoration: const InputDecoration(labelText: 'Kind of race'),
+        decoration: InputDecoration(labelText: tr('Kind of race')),
         items: [
-          const DropdownMenuItem(value: null, child: Text('Not set')),
+          DropdownMenuItem(value: null, child: Text(tr('Not set'))),
           for (final e in raceKinds.entries)
             DropdownMenuItem(value: e.key, child: Text(e.value)),
         ],
@@ -161,11 +162,11 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
       ),
       DropdownButtonFormField<String?>(
         initialValue: _a.raceFormat,
-        decoration: const InputDecoration(
-            labelText: 'Format',
-            helperText: 'Choosing kind and format fills in the FISO categories'),
+        decoration: InputDecoration(
+            labelText: tr('Format'),
+            helperText: tr('Choosing kind and format fills in the FISO categories')),
         items: [
-          const DropdownMenuItem(value: null, child: Text('Not set')),
+          DropdownMenuItem(value: null, child: Text(tr('Not set'))),
           for (final e in raceFormats.entries)
             DropdownMenuItem(value: e.key, child: Text(e.value)),
         ],
@@ -173,23 +174,23 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
       ),
       DropdownButtonFormField<int?>(
         initialValue: _a.raceLevel,
-        decoration: const InputDecoration(
-            labelText: 'FISO level',
-            helperText: 'Decides the default entry fee in the budget'),
-        items: const [
-          DropdownMenuItem(value: null, child: Text('Not set')),
-          DropdownMenuItem(value: 4, child: Text('4° livello')),
-          DropdownMenuItem(value: 3, child: Text('3° livello')),
-          DropdownMenuItem(value: 2, child: Text('2° livello')),
-          DropdownMenuItem(value: 1, child: Text('1° livello')),
+        decoration: InputDecoration(
+            labelText: tr('FISO level'),
+            helperText: tr('Decides the default entry fee in the budget')),
+        items: [
+          DropdownMenuItem(value: null, child: Text(tr('Not set'))),
+          const DropdownMenuItem(value: 4, child: Text('4° livello')),
+          const DropdownMenuItem(value: 3, child: Text('3° livello')),
+          const DropdownMenuItem(value: 2, child: Text('2° livello')),
+          const DropdownMenuItem(value: 1, child: Text('1° livello')),
         ],
         onChanged: (v) => setState(() => _a.raceLevel = v),
       ),
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
         title: Text(_a.categories.isEmpty
-            ? 'No category list: members type any category'
-            : '${_a.categories.length} categories'),
+            ? tr('No category list: members type any category')
+            : tr('{0} categories', [_a.categories.length])),
         subtitle:
             _a.categories.isEmpty ? null : Text(_a.categories.map(categoryLabel).join(', ')),
         children: [
@@ -220,13 +221,13 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
     final codes = set == null ? const <String>[] : trainingCategorySets[set]!;
     return [
       const SizedBox(height: 16),
-      Text('Categories', style: text.titleMedium),
+      Text(tr('Categories'), style: text.titleMedium),
       DropdownButtonFormField<String?>(
         initialValue: set,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Members choose among'),
+        decoration: InputDecoration(labelText: tr('Members choose among')),
         items: [
-          const DropdownMenuItem(value: null, child: Text('No list: members type any category')),
+          DropdownMenuItem(value: null, child: Text(tr('No list: members type any category'))),
           for (final e in trainingCategorySets.entries)
             DropdownMenuItem(
                 value: e.key,
@@ -266,12 +267,12 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Remove question?'),
-          content: const Text('Answers already given to this question will be deleted '
-              'when you save.'),
+          title: Text(tr('Remove question?')),
+          content: Text(tr('Answers already given to this question will be deleted '
+              'when you save.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Remove'))),
           ],
         ),
       );
@@ -330,11 +331,11 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(mandatory ? '$label *' : label),
-      subtitle: Text(value == null ? 'Not set' : fmtDateTime(value)),
+      subtitle: Text(value == null ? tr('Not set') : fmtDateTime(value)),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (value != null && !mandatory)
           IconButton(
-              tooltip: 'Clear',
+              tooltip: tr('Clear'),
               icon: const Icon(Icons.clear),
               onPressed: () => setState(() => set(null))),
         const Icon(Icons.edit_calendar),
@@ -353,15 +354,15 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
     final inTrip = _a.tripId != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isNew ? 'New activity' : 'Edit activity'),
+        title: Text(_isNew ? tr('New activity') : tr('Edit activity')),
         actions: [
           if (!_isNew)
             IconButton(
-              tooltip: 'Delete activity',
+              tooltip: tr('Delete activity'),
               icon: const Icon(Icons.delete_outline),
               onPressed: _busy || _loading ? null : _delete,
             ),
-          TextButton(onPressed: _busy || _loading ? null : _save, child: const Text('Save')),
+          TextButton(onPressed: _busy || _loading ? null : _save, child: Text(tr('Save'))),
         ],
       ),
       body: _loading
@@ -371,22 +372,22 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
                 children: [
-                  Text('Details', style: text.titleMedium),
+                  Text(tr('Details'), style: text.titleMedium),
                   TextFormField(
                     controller: _title,
-                    decoration: const InputDecoration(labelText: 'Title *'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    decoration: InputDecoration(labelText: tr('Title *')),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? tr('Required') : null,
                   ),
                   if (inTrip)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text('This race is part of a trip: status, registration dates '
-                          'and the registration form are the trip\'s.'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(tr('This race is part of a trip: status, registration dates '
+                          'and the registration form are the trip\'s.')),
                     ),
                   if (!inTrip)
                   DropdownButtonFormField<String>(
                     initialValue: _a.type,
-                    decoration: const InputDecoration(labelText: 'Type'),
+                    decoration: InputDecoration(labelText: tr('Type')),
                     items: [
                       for (final e in activityTypes.entries)
                         DropdownMenuItem(value: e.key, child: Text(e.value)),
@@ -395,17 +396,17 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                   ),
                   TextFormField(
                     controller: _location,
-                    decoration: const InputDecoration(labelText: 'Location'),
+                    decoration: InputDecoration(labelText: tr('Location')),
                   ),
                   TextFormField(
                     controller: _description,
-                    decoration: const InputDecoration(labelText: 'Description'),
+                    decoration: InputDecoration(labelText: tr('Description')),
                     maxLines: null,
                   ),
                   if (!inTrip)
                   DropdownButtonFormField<String>(
                     initialValue: _a.status,
-                    decoration: const InputDecoration(labelText: 'Status'),
+                    decoration: InputDecoration(labelText: tr('Status')),
                     items: [
                       for (final e in activityStatuses.entries)
                         DropdownMenuItem(value: e.key, child: Text(e.value)),
@@ -415,58 +416,58 @@ class _ActivityEditorScreenState extends State<ActivityEditorScreen> {
                   if (_a.type == 'competition') ..._categorySection(text),
                   if (_a.type == 'training') ..._trainingCategorySection(text),
                   const SizedBox(height: 16),
-                  Text('Dates', style: text.titleMedium),
-                  _dateTile('Start', _a.startsAt, (d) => _setStart(d ?? _a.startsAt),
+                  Text(tr('Dates'), style: text.titleMedium),
+                  _dateTile(tr('Start'), _a.startsAt, (d) => _setStart(d ?? _a.startsAt),
                       mandatory: true),
-                  _dateTile('End', _a.endsAt, (d) => _a.endsAt = d),
+                  _dateTile(tr('End'), _a.endsAt, (d) => _a.endsAt = d),
                   if (!simple && !inTrip)
-                    _dateTile('Registration opens', _a.regOpens, (d) => _a.regOpens = d),
+                    _dateTile(tr('Registration opens'), _a.regOpens, (d) => _a.regOpens = d),
                   if (!inTrip)
-                    _dateTile('Registration closes', _a.regCloses, _a.setRegCloses),
+                    _dateTile(tr('Registration closes'), _a.regCloses, _a.setRegCloses),
                   if (!inTrip && _a.regCloses != null)
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Remind before registration closes'),
-                      subtitle: const Text('The day before, to families that have not answered'),
+                      title: Text(tr('Remind before registration closes')),
+                      subtitle: Text(tr('The day before, to families that have not answered')),
                       value: _a.remindRegistration,
                       onChanged: (v) => setState(() => _a.remindRegistration = v),
                     ),
                   if (!simple && !inTrip)
-                    _dateTile('Free cancellation until', _a.cancelDeadline,
+                    _dateTile(tr('Free cancellation until'), _a.cancelDeadline,
                         (d) => _a.cancelDeadline = d),
                   if (simple)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 8),
-                      child: Text('Registration is open as soon as the training is '
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(tr('Registration is open as soon as the training is '
                           'published, and can be cancelled for free until it closes. '
-                          'For a more elaborate training, create a camp.'),
+                          'For a more elaborate training, create a camp.')),
                     ),
                   if (!inTrip)
                   TextFormField(
                     controller: _capacity,
                     decoration: InputDecoration(
-                        labelText: 'Maximum participants', hintText: 'Empty = no limit',
+                        labelText: tr('Maximum participants'), hintText: tr('Empty = no limit'),
                         helperText:
-                            _a.isEvent ? null : "People just coming along don't count"),
+                            _a.isEvent ? null : tr("People just coming along don't count")),
                     keyboardType: TextInputType.number,
                     validator: (v) => (v != null && v.trim().isNotEmpty &&
                             (int.tryParse(v.trim()) ?? 0) <= 0)
-                        ? 'Whole number above 0'
+                        ? tr('Whole number above 0')
                         : null,
                   ),
                   if (!inTrip) ...[
                   const SizedBox(height: 24),
                   Row(children: [
-                    Expanded(child: Text('Registration form', style: text.titleMedium)),
+                    Expanded(child: Text(tr('Registration form'), style: text.titleMedium)),
                     TextButton.icon(
                       icon: const Icon(Icons.add),
-                      label: const Text('Add question'),
+                      label: Text(tr('Add question')),
                       onPressed: () => setState(() => _questions.add(Question())),
                     ),
                   ]),
                   Text(_a.isEvent
-                      ? 'Taking part (yes or no) and notes are always asked.'
-                      : 'Category, SI card and notes are always asked.'),
+                      ? tr('Taking part (yes or no) and notes are always asked.')
+                      : tr('Category, SI card and notes are always asked.')),
                   TravelQuestionSwitches(
                     travel: _a.askTravel,
                     accommodation: _a.askAccommodation,
@@ -552,7 +553,7 @@ class _QuestionEditor extends StatelessWidget {
             ]),
             TextFormField(
               initialValue: q.label,
-              decoration: const InputDecoration(labelText: 'Question'),
+              decoration: InputDecoration(labelText: tr('Question')),
               onChanged: (v) {
                 q.label = v;
                 onChanged();
@@ -561,8 +562,8 @@ class _QuestionEditor extends StatelessWidget {
             if (hasOptions)
               TextFormField(
                 initialValue: q.options.join(', '),
-                decoration: const InputDecoration(
-                    labelText: 'Options', hintText: 'Separated by commas: A, B, C'),
+                decoration: InputDecoration(
+                    labelText: tr('Options'), hintText: tr('Separated by commas: A, B, C')),
                 onChanged: (v) {
                   q.options = v
                       .split(',')
@@ -580,7 +581,7 @@ class _QuestionEditor extends StatelessWidget {
               Expanded(
                 child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Required'),
+                  title: Text(tr('Required')),
                   value: q.isRequired,
                   onChanged: (v) {
                     q.isRequired = v;
@@ -592,7 +593,7 @@ class _QuestionEditor extends StatelessWidget {
               Expanded(
                 child: SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Count in summary'),
+                  title: Text(tr('Count in summary')),
                   value: q.isPoll,
                   onChanged: (v) {
                     q.isPoll = v;
@@ -603,17 +604,17 @@ class _QuestionEditor extends StatelessWidget {
             ]),
             if (conditionSources.isNotEmpty)
               Row(children: [
-                const Text('Show '),
+                Text(tr('Show ')),
                 Expanded(
                   child: DropdownButton<String?>(
                     value: source?.id,
                     isExpanded: true,
                     items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('always')),
+                      DropdownMenuItem<String?>(value: null, child: Text(tr('always'))),
                       for (final s in conditionSources)
                         DropdownMenuItem<String?>(
                           value: s.id,
-                          child: Text('only if "${s.label.isEmpty ? '…' : s.label}" is',
+                          child: Text(tr('only if "{0}" is', [s.label.isEmpty ? '…' : s.label]),
                               overflow: TextOverflow.ellipsis),
                         ),
                     ],
@@ -639,9 +640,9 @@ class _QuestionEditor extends StatelessWidget {
                         ? q.showIfEquals
                         : (source.options.contains(q.showIfEquals) ? q.showIfEquals : null),
                     items: source.type == 'yes_no'
-                        ? const [
-                            DropdownMenuItem<Object?>(value: true, child: Text('Yes')),
-                            DropdownMenuItem<Object?>(value: false, child: Text('No')),
+                        ? [
+                            DropdownMenuItem<Object?>(value: true, child: Text(tr('Yes'))),
+                            DropdownMenuItem<Object?>(value: false, child: Text(tr('No'))),
                           ]
                         : [
                             for (final o in source.options)
@@ -673,13 +674,13 @@ class _DefaultField extends StatelessWidget {
     switch (q.type) {
       case 'yes_no':
         return Row(children: [
-          const Text('Default: '),
+          Text(tr('Default: ')),
           DropdownButton<Object?>(
             value: q.defaultValue is bool ? q.defaultValue : null,
-            items: const [
-              DropdownMenuItem<Object?>(value: null, child: Text('none')),
-              DropdownMenuItem<Object?>(value: true, child: Text('Yes')),
-              DropdownMenuItem<Object?>(value: false, child: Text('No')),
+            items: [
+              DropdownMenuItem<Object?>(value: null, child: Text(tr('none'))),
+              DropdownMenuItem<Object?>(value: true, child: Text(tr('Yes'))),
+              DropdownMenuItem<Object?>(value: false, child: Text(tr('No'))),
             ],
             onChanged: (v) {
               q.defaultValue = v;
@@ -689,13 +690,13 @@ class _DefaultField extends StatelessWidget {
         ]);
       case 'single':
         return Row(children: [
-          const Text('Default: '),
+          Text(tr('Default: ')),
           Expanded(
             child: DropdownButton<String?>(
               isExpanded: true,
               value: q.options.contains(q.defaultValue) ? q.defaultValue as String : null,
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('none')),
+                DropdownMenuItem<String?>(value: null, child: Text(tr('none'))),
                 for (final o in q.options) DropdownMenuItem<String?>(value: o, child: Text(o)),
               ],
               onChanged: (v) {
@@ -708,8 +709,8 @@ class _DefaultField extends StatelessWidget {
       case 'multi':
         return TextFormField(
           initialValue: q.defaultValue is List ? (q.defaultValue as List).join(', ') : '',
-          decoration: const InputDecoration(
-              labelText: 'Default (optional)', hintText: 'Options ticked by default, separated by commas'),
+          decoration: InputDecoration(
+              labelText: tr('Default (optional)'), hintText: tr('Options ticked by default, separated by commas')),
           onChanged: (v) {
             final list = v
                 .split(',')
@@ -722,14 +723,14 @@ class _DefaultField extends StatelessWidget {
       case 'number':
         return TextFormField(
           initialValue: q.defaultValue?.toString() ?? '',
-          decoration: const InputDecoration(labelText: 'Default (optional)'),
+          decoration: InputDecoration(labelText: tr('Default (optional)')),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) => q.defaultValue = num.tryParse(v.trim().replaceAll(',', '.')),
         );
       default:
         return TextFormField(
           initialValue: q.defaultValue?.toString() ?? '',
-          decoration: const InputDecoration(labelText: 'Default (optional)'),
+          decoration: InputDecoration(labelText: tr('Default (optional)')),
           onChanged: (v) => q.defaultValue = v.trim().isEmpty ? null : v,
         );
     }

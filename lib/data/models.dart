@@ -1,14 +1,20 @@
+import '../l10n/l10n.dart';
+
 double _toDouble(dynamic v) =>
     v == null ? 0 : (v is num ? v.toDouble() : double.parse(v.toString()));
 
 class Membership {
   final String clubId;
   final String clubName;
+
+  /// Language of the club: a key of [languages].
+  final String language;
   final String role;
 
   const Membership({
     required this.clubId,
     required this.clubName,
+    required this.language,
     required this.role,
   });
 
@@ -16,17 +22,22 @@ class Membership {
 
   /// The same membership with a new club name (after a rename).
   Membership withClubName(String name) =>
-      Membership(clubId: clubId, clubName: name, role: role);
+      Membership(clubId: clubId, clubName: name, language: language, role: role);
+
+  /// The same membership after the club changed its language.
+  Membership withLanguage(String code) =>
+      Membership(clubId: clubId, clubName: clubName, language: code, role: role);
 
   /// The same membership without admin rights (for "View as a member").
   Membership asMember() =>
-      Membership(clubId: clubId, clubName: clubName, role: 'member');
+      Membership(clubId: clubId, clubName: clubName, language: language, role: 'member');
 
   factory Membership.fromRow(Map<String, dynamic> row) {
     final club = row['clubs'] as Map<String, dynamic>;
     return Membership(
       clubId: club['id'] as String,
       clubName: club['name'] as String,
+      language: club['language'] as String,
       role: row['role'] as String,
     );
   }
@@ -227,22 +238,22 @@ class ClubMember {
 }
 
 /// Values of athletes.membership, as shown in the app.
-const membershipLabels = {
-  'competitive': 'Club athlete, competitive',
-  'non_competitive': 'Club athlete, non-competitive',
-  'other': 'Other',
+Map<String, String> get membershipLabels => {
+  'competitive': tr('Club athlete, competitive'),
+  'non_competitive': tr('Club athlete, non-competitive'),
+  'other': tr('Other'),
 };
 
-const ledgerKinds = {
-  'fee': 'To pay',
-  'late_fee': 'Late cancellation',
-  'waiver': 'Waiver',
-  'discount': 'Discount',
-  'payment': 'Payment',
-  'refund': 'Refund',
-  'credit': 'Credit',
-  'travel_expense': 'Travel expense',
-  'adjustment': 'Adjustment',
+Map<String, String> get ledgerKinds => {
+  'fee': tr('To pay'),
+  'late_fee': tr('Late cancellation'),
+  'waiver': tr('Waiver'),
+  'discount': tr('Discount'),
+  'payment': tr('Payment'),
+  'refund': tr('Refund'),
+  'credit': tr('Credit'),
+  'travel_expense': tr('Travel expense'),
+  'adjustment': tr('Adjustment'),
 };
 
 /// One entry of the club balance. amount > 0 = the person owes the club,

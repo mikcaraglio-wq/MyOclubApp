@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/trip_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/travel_questions.dart';
@@ -141,9 +142,9 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
 
   Future<void> _delete() async {
     final ok = await confirmDelete(context,
-        title: 'Delete trip?',
-        message: 'The registrations for the trip are deleted. The races stay, '
-            'as single competitions, with their registrations.');
+        title: tr('Delete trip?'),
+        message: tr('The registrations for the trip are deleted. The races stay, '
+            'as single competitions, with their registrations.'));
     if (!ok) return;
     await _run(() async {
       await _repo.deleteTrip(_t.id!);
@@ -159,7 +160,7 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (value != null)
           IconButton(
-              tooltip: 'Back to the default',
+              tooltip: tr('Back to the default'),
               icon: const Icon(Icons.clear),
               onPressed: () => setState(() => set(null))),
         const Icon(Icons.edit_calendar),
@@ -182,14 +183,14 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.trip == null ? 'New trip' : 'Edit trip'),
+          title: Text(widget.trip == null ? tr('New trip') : tr('Edit trip')),
           actions: [
             if (_t.id != null)
               IconButton(
-                  tooltip: 'Delete trip',
+                  tooltip: tr('Delete trip'),
                   icon: const Icon(Icons.delete_outline),
                   onPressed: _busy ? null : _delete),
-            TextButton(onPressed: _busy ? null : _save, child: const Text('Save')),
+            TextButton(onPressed: _busy ? null : _save, child: Text(tr('Save'))),
           ],
         ),
         body: Form(
@@ -197,29 +198,29 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
             children: [
-              const Text('A trip groups the races of one journey. People register once, '
-                  'answer the questions below and choose the races they run.'),
+              Text(tr('A trip groups the races of one journey. People register once, '
+                  'answer the questions below and choose the races they run.')),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _title,
-                decoration: const InputDecoration(
-                    labelText: 'Title *', hintText: 'e.g. Coppa Italia 1+2 – Abruzzo'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                decoration: InputDecoration(
+                    labelText: tr('Title *'), hintText: tr('e.g. Coppa Italia 1+2 – Abruzzo')),
+                validator: (v) => (v == null || v.trim().isEmpty) ? tr('Required') : null,
               ),
               TextFormField(
                 controller: _location,
-                decoration: const InputDecoration(labelText: 'Location'),
+                decoration: InputDecoration(labelText: tr('Location')),
               ),
               TextFormField(
                 controller: _description,
-                decoration: const InputDecoration(
-                    labelText: 'Description', hintText: 'Travel, accommodation, programme…'),
+                decoration: InputDecoration(
+                    labelText: tr('Description'), hintText: tr('Travel, accommodation, programme…')),
                 maxLines: null,
               ),
               DropdownButtonFormField<String>(
                 initialValue: _t.status,
-                decoration: const InputDecoration(
-                    labelText: 'Status', helperText: 'Also the status of its races'),
+                decoration: InputDecoration(
+                    labelText: tr('Status'), helperText: tr('Also the status of its races')),
                 items: [
                   for (final e in activityStatuses.entries)
                     DropdownMenuItem(value: e.key, child: Text(e.value)),
@@ -227,20 +228,20 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
                 onChanged: (v) => setState(() => _t.status = v ?? _t.status),
               ),
               const SizedBox(height: 16),
-              Text('Registration', style: text.titleMedium),
-              _dateTile('Registration opens', 'As soon as the trip is published', _t.regOpens,
+              Text(tr('Registration'), style: text.titleMedium),
+              _dateTile(tr('Registration opens'), tr('As soon as the trip is published'), _t.regOpens,
                   (d) => _t.regOpens = d),
               _dateTile(
-                  'Registration closes',
+                  tr('Registration closes'),
                   auto == null
-                      ? 'Automatic: 9 days before the first race'
-                      : 'Automatic: ${fmtDateTime(auto)} (from the first race)',
+                      ? tr('Automatic: 9 days before the first race')
+                      : tr('Automatic: {0} (from the first race)', [fmtDateTime(auto)]),
                   _t.regCloses,
                   (d) => _t.regCloses = d),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Remind before registration closes'),
-                subtitle: const Text('The day before, to families that have not answered'),
+                title: Text(tr('Remind before registration closes')),
+                subtitle: Text(tr('The day before, to families that have not answered')),
                 value: _t.remindRegistration,
                 onChanged: (v) => setState(() => _t.remindRegistration = v),
               ),
@@ -251,32 +252,41 @@ class _TripEditorScreenState extends State<TripEditorScreen> {
                 onAccommodation: (v) => setState(() => _t.askAccommodation = v),
               ),
               const SizedBox(height: 16),
-              Row(children: [
-                Expanded(child: Text('Races', style: text.titleMedium)),
-                TextButton.icon(
-                  icon: const Icon(Icons.playlist_add),
-                  label: const Text('Add existing'),
-                  onPressed: _busy ? null : _addExisting,
-                ),
-                TextButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: const Text('New race'),
-                  onPressed: _busy ? null : _newRace,
-                ),
-              ]),
+              // The buttons go under the title when they don't fit next to it.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Text(tr('Races'), style: text.titleMedium),
+                  Wrap(children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.playlist_add),
+                      label: Text(tr('Add existing')),
+                      onPressed: _busy ? null : _addExisting,
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: Text(tr('New race')),
+                      onPressed: _busy ? null : _newRace,
+                    ),
+                  ]),
+                ],
+              ),
               if (_t.races.isEmpty)
-                const Text('No races yet. Add imported FISO races, or create a new one.'),
+                Text(tr('No races yet. Add imported FISO races, or create a new one.')),
               for (final r in _t.races)
                 Card(
                   child: ListTile(
                     title: Text(r.title),
                     subtitle: Text([
                       fmtDateTime(r.startsAt),
-                      '${r.categories.length} categories',
+                      tr('{0} categories', [r.categories.length]),
                     ].join(' · ')),
                     onTap: _busy ? null : () => _editRace(r),
                     trailing: IconButton(
-                      tooltip: 'Take out of the trip',
+                      tooltip: tr('Take out of the trip'),
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: _busy ? null : () => _removeRace(r),
                     ),
@@ -304,11 +314,11 @@ class _RaceChooserState extends State<_RaceChooser> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add races'),
+      title: Text(tr('Add races')),
       content: SizedBox(
         width: 400,
         child: widget.races.isEmpty
-            ? const Text('No upcoming competition outside a trip.')
+            ? Text(tr('No upcoming competition outside a trip.'))
             : ListView(shrinkWrap: true, children: [
                 for (final r in widget.races)
                   CheckboxListTile(
@@ -322,10 +332,10 @@ class _RaceChooserState extends State<_RaceChooser> {
               ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
         FilledButton(
             onPressed: () => Navigator.pop(context, _chosen.toList()),
-            child: const Text('Add')),
+            child: Text(tr('Add'))),
       ],
     );
   }

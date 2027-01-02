@@ -3,11 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/notification_repository.dart';
+import '../l10n/l10n.dart';
 
 /// Turns database and login errors into a short readable message.
 String errorText(Object e) {
-  if (e is PostgrestException) return e.message;
-  if (e is AuthException) return e.message;
+  if (e is PostgrestException) return trServer(e.message);
+  if (e is AuthException) return trServer(e.message);
   return e.toString();
 }
 
@@ -40,27 +41,27 @@ Future<void> showLoginLink(
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Login link for $personName'),
+      title: Text(tr('Login link for {0}', [personName])),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SelectableText(link),
           const SizedBox(height: 12),
-          Text('Send this link only to $personName. It works once and is '
-              'valid for 14 days. Any earlier link no longer works.'),
+          Text(tr('Send this link only to {0}. It works once and is '
+              'valid for 14 days. Any earlier link no longer works.', [personName])),
         ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
         FilledButton.icon(
           icon: const Icon(Icons.copy),
-          label: const Text('Copy link'),
+          label: Text(tr('Copy link')),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: link));
             if (ctx.mounted) Navigator.pop(ctx);
-            if (context.mounted) showInfo(context, 'Link copied.');
+            if (context.mounted) showInfo(context, tr('Link copied.'));
           },
         ),
       ],
@@ -92,7 +93,7 @@ Future<String?> askText(
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, controller.text.trim()),
           child: Text(confirm),
@@ -111,11 +112,11 @@ Future<bool> confirmDelete(BuildContext context,
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
+          child: Text(tr('Delete')),
         ),
       ],
     ),

@@ -5,6 +5,7 @@ import '../data/activity_repository.dart';
 import '../data/models.dart';
 import '../data/travel_models.dart';
 import '../data/trip_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/travel_questions.dart';
@@ -132,7 +133,7 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
       }
       final cat = _opt(s.category)?.toUpperCase();
       if (cat == null) {
-        showInfo(context, 'Choose a category for ${race.title}.');
+        showInfo(context, tr('Choose a category for {0}.', [race.title]));
         return;
       }
       choices.add(RaceChoice(race.id!, cat));
@@ -161,7 +162,7 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
     if (s.options == null) {
       return TextFormField(
         controller: s.category,
-        decoration: const InputDecoration(labelText: 'Category *', hintText: 'e.g. M14'),
+        decoration: InputDecoration(labelText: tr('Category *'), hintText: tr('e.g. {0}', ['M14'])),
         textCapitalization: TextCapitalization.characters,
       );
     }
@@ -173,19 +174,19 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
         final ath = widget.athlete;
         if (snap.data!.isEmpty) {
           return Text(ath.sex == null || ath.birthYear == null
-              ? 'Sex or birth year is missing in the profile of ${ath.firstName}: '
-                  'ask your club admin to add it.'
-              : 'This race has no category for ${ath.firstName}.');
+              ? tr('Sex or birth year is missing in the profile of {0}: '
+                  'ask your club admin to add it.', [ath.firstName])
+              : tr('This race has no category for {0}.', [ath.firstName]));
         }
         return DropdownButtonFormField<String>(
           initialValue: s.category.text.isEmpty ? null : s.category.text,
-          decoration: const InputDecoration(labelText: 'Category *'),
+          decoration: InputDecoration(labelText: tr('Category *')),
           items: [
             for (final o in snap.data!)
               DropdownMenuItem(
                   value: o.code,
                   child: Text(o.isDefault
-                      ? '${categoryLabel(o.code)} (age category)'
+                      ? tr('{0} (age category)', [categoryLabel(o.code)])
                       : categoryLabel(o.code))),
           ],
           onChanged: (v) => setState(() => s.category.text = v ?? ''),
@@ -208,8 +209,8 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
             Text(t.title, style: text.titleMedium),
             TravelQuestions(form: _travel, onChanged: () => setState(() {})),
             const SizedBox(height: 8),
-            Text('Races', style: text.titleMedium),
-            if (t.races.isEmpty) const Text('No races yet.'),
+            Text(tr('Races'), style: text.titleMedium),
+            if (t.races.isEmpty) Text(tr('No races yet.')),
             for (final race in t.races) ...[
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -227,29 +228,29 @@ class _TripRegistrationScreenState extends State<TripRegistrationScreen> {
             if (_races.values.any((r) => r.runs))
               TextFormField(
                 controller: _siCard,
-                decoration: const InputDecoration(labelText: 'SI card'),
+                decoration: InputDecoration(labelText: tr('SI card')),
                 keyboardType: TextInputType.number,
               ),
             TextFormField(
               controller: _notes,
-              decoration: const InputDecoration(
-                labelText: 'Note',
-                helperText: "Visible to everyone under \"Who's coming\"",
+              decoration: InputDecoration(
+                labelText: tr('Note'),
+                helperText: tr("Visible to everyone under \"Who's coming\""),
               ),
               maxLines: null,
             ),
             TextFormField(
               controller: _adminNote,
               decoration: InputDecoration(
-                labelText: 'Note for the ${widget.clubName} Direttivo only',
-                helperText: 'Only the club admins can read it',
+                labelText: tr('Note for the {0} Direttivo only', [widget.clubName]),
+                helperText: tr('Only the club admins can read it'),
               ),
               maxLines: null,
             ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _submit,
-              child: Text(widget.existing?.isActive == true ? 'Save changes' : 'Register'),
+              child: Text(widget.existing?.isActive == true ? tr('Save changes') : tr('Register')),
             ),
           ],
         ),

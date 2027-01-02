@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../l10n/l10n.dart';
 import 'activity_models.dart';
 
 /// One row of the calendar file from https://www.fiso.it/gare
@@ -60,8 +61,8 @@ class FisoRace {
         clubId: clubId,
         title: name,
         location: location,
-        description: 'Organiser: $organiser\n'
-            'Imported from the FISO calendar. Start time to be confirmed.',
+        description: tr('Organiser: {0}\n'
+            'Imported from the FISO calendar. Start time to be confirmed.', [organiser]),
         startsAt: DateTime(date.year, date.month, date.day, 9),
         raceKind: kind,
         raceFormat: format,
@@ -94,7 +95,7 @@ List<FisoRace> parseFisoCalendar(String text) {
   final header = lines.isEmpty ? <String>[] : lines.first.split(';');
   int column(String name) {
     final i = header.indexWhere((h) => h.trim().startsWith(name));
-    if (i < 0) throw const FormatException('This is not a FISO calendar file.');
+    if (i < 0) throw FormatException(tr('This is not a FISO calendar file.'));
     return i;
   }
 
@@ -113,7 +114,7 @@ List<FisoRace> parseFisoCalendar(String text) {
     final d = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$')
         .firstMatch(date < f.length ? f[date] : '');
     if (f.length != header.length || d == null) {
-      throw FormatException('Line ${i + 1} of the file cannot be read.');
+      throw FormatException(tr('Line {0} of the file cannot be read.', [i + 1]));
     }
     races.add(FisoRace(
       date: DateTime(int.parse(d[3]!), int.parse(d[2]!), int.parse(d[1]!)),

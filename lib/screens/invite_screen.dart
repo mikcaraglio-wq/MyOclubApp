@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/helpers.dart';
 import 'sign_in_screen.dart';
 
@@ -70,7 +71,7 @@ class _InviteScreenState extends State<InviteScreen> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => setState(() { _invite = _load(); }),
-              child: const Text('Try again'),
+              child: Text(tr('Try again')),
             ),
           ]);
         }
@@ -81,42 +82,42 @@ class _InviteScreenState extends State<InviteScreen> {
         final invite = snap.data;
         if (invite == null) {
           return _message([
-            const Text(
-              'This link has already been used or is no longer valid. If you '
+            Text(
+              tr('This link has already been used or is no longer valid. If you '
               'have connected your login, just sign in. Otherwise ask your '
-              'club admin for a new link.',
+              'club admin for a new link.'),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             FilledButton(
-                onPressed: widget.onDone, child: const Text('Continue')),
+                onPressed: widget.onDone, child: Text(tr('Continue'))),
           ]);
         }
         if (!widget.signedIn) return SignInScreen(invite: invite);
 
         return _message([
-          Text('Are you ${invite.fullName}?',
+          Text(tr('Are you {0}?', [invite.fullName]),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
           Text(
-            'This connects ${widget.email ?? 'your login'} to the profile of '
-            '${invite.fullName} in ${invite.clubName}.',
+            tr('This connects {0} to the profile of {1} in {2}.',
+                [widget.email ?? tr('your login'), invite.fullName, invite.clubName]),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy ? null : _connect,
-            child: const Text('Yes, connect'),
+            child: Text(tr('Yes, connect')),
           ),
           TextButton(
             onPressed:
                 _busy ? null : () => Supabase.instance.client.auth.signOut(),
-            child: const Text('Use a different account'),
+            child: Text(tr('Use a different account')),
           ),
           TextButton(
             onPressed: _busy ? null : widget.onDone,
-            child: const Text('Not now'),
+            child: Text(tr('Not now')),
           ),
         ]);
       },

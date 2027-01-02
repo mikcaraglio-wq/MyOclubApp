@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 
 import '../config.dart';
 import '../data/notification_repository.dart';
+import '../l10n/l10n.dart';
 
 /// Whether this device shows push notifications.
 enum PushState {
@@ -67,7 +68,7 @@ class Push {
         // The first time on a device this can take half a minute.
         .timeout(const Duration(seconds: 90),
             onTimeout: () => throw Exception(
-                'The notification service does not answer. Try again later.'));
+                tr('The notification service does not answer. Try again later.')));
     await _save(sub);
     return PushState.on;
   }

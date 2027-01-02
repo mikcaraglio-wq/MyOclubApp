@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'activity_models.dart';
 import 'travel_models.dart';
 
@@ -546,18 +547,18 @@ class BudgetDetails {
 
   /// Readable lines, only the amounts that are not 0.
   List<String> describe(String Function(double) euro) => [
-        if (entryFee != 0) 'Entry fee ${euro(entryFee)}',
-        if (travel != 0) 'Travel ${euro(travel)}',
-        if (accommodation != 0) 'Accommodation ${euro(accommodation)}',
+        if (entryFee != 0) tr('Entry fee {0}', [euro(entryFee)]),
+        if (travel != 0) tr('Travel {0}', [euro(travel)]),
+        if (accommodation != 0) tr('Accommodation {0}', [euro(accommodation)]),
         for (final k in blocks)
           if (k.due != 0) '${k.name} ${euro(k.due)}',
-        if (otherDue != 0) 'Other ${euro(otherDue)}',
-        if (waiver != 0) 'Waiver − ${euro(waiver)}',
-        if (car != 0) 'Your car − ${euro(car)}',
+        if (otherDue != 0) tr('Other {0}', [euro(otherDue)]),
+        if (waiver != 0) tr('Waiver − {0}', [euro(waiver)]),
+        if (car != 0) tr('Your car − {0}', [euro(car)]),
         if (accommodationPaid != 0)
-          'Accommodation you paid − ${euro(accommodationPaid)}',
+          tr('Accommodation you paid − {0}', [euro(accommodationPaid)]),
         for (final k in blocks)
-          if (k.owed != 0) '${k.name} you paid − ${euro(k.owed)}',
-        if (otherOwed != 0) 'Other − ${euro(otherOwed)}',
+          if (k.owed != 0) tr('{0} you paid − {1}', [k.name, euro(k.owed)]),
+        if (otherOwed != 0) tr('Other − {0}', [euro(otherOwed)]),
       ];
 }

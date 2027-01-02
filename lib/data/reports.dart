@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../l10n/l10n.dart';
 import 'activity_models.dart';
 import 'models.dart';
 import 'pdf.dart';
@@ -68,7 +69,7 @@ Uint8List reportPdf(Report r) => buildPdf(
 
 /// The person's details that FISO entries need, in the column order used by
 /// every registration report.
-const _personHeader = ['Surname', 'Name', 'Year', 'Sex', 'FISO card', 'SI card'];
+List<String> get _personHeader => [tr('Surname'), tr('Name#first name'), tr('Year'), tr('Sex'), tr('FISO card'), tr('SI card')];
 
 List<Object?> _personCells(Athlete? a, {required String fallbackName, String? siCard}) => [
       a?.lastName ?? fallbackName,
@@ -83,22 +84,22 @@ List<Object?> _personCells(Athlete? a, {required String fallbackName, String? si
 /// [place]: whether people are asked where they leave from.
 List<String> _travelHeader(bool travel, bool accommodation, {required bool place}) => [
       if (travel) ...[
-        'Travels with the club',
-        if (place) 'Leaves from',
-        'Places in their car',
+        tr('Travels with the club'),
+        if (place) tr('Leaves from'),
+        tr('Places in their car'),
       ],
-      if (accommodation) 'Accommodation with the club',
+      if (accommodation) tr('Accommodation with the club'),
     ];
 
 List<Object?> _travelCells(TravelAnswers t, bool travel, bool accommodation,
     {required bool place}) {
-  String yesNo(bool? v) => v == null ? '' : (v ? 'yes' : 'no');
+  String yesNo(bool? v) => v == null ? '' : (v ? tr('yes') : tr('no'));
   return [
     if (travel) ...[
       yesNo(t.withClub),
       if (place) departures[t.departure],
       // "yes" for registrations made before the places were asked.
-      t.drivesCar ? (t.carSeats?.toString() ?? 'yes') : null,
+      t.drivesCar ? (t.carSeats?.toString() ?? tr('yes')) : null,
     ],
     if (accommodation) yesNo(t.accommodation),
   ];
@@ -127,17 +128,22 @@ Report activityReport(Activity activity, List<Question> questions,
   final along = active.where((r) => r.comingAlong).length;
   return Report(
     title: activity.title,
-    subtitle: '${_date(activity.startsAt)}'
-        '${activity.location == null ? '' : ' · ${activity.location}'}'
-        ' · ${active.length - along} ${event ? 'taking part' : 'registered'}'
-        '${along == 0 ? '' : ' · $along just coming along'}',
+    subtitle: [
+      _date(activity.startsAt),
+      if (activity.location != null) activity.location!,
+      if (event)
+        tr('{0} taking part', [active.length - along])
+      else
+        tr('{0} registered', [active.length - along]),
+      if (along > 0) tr('{0} just coming along', [along]),
+    ].join(' · '),
     landscape: true,
     // An event has no SI card and no category.
     header: [
-        if (event) ..._personHeader.take(5) else ...[..._personHeader, 'Category'],
+        if (event) ..._personHeader.take(5) else ...[..._personHeader, tr('Category')],
         ..._travelHeader(activity.askTravel, activity.askAccommodation,
             place: hasDeparture(activity.type)),
-        'Note', 'Direttivo note',
+        tr('Note'), tr('Direttivo note'),
         for (final q in questions) q.label],
     rows: [
       for (final r in active)
@@ -169,14 +175,14 @@ Report tripReport(Trip trip, List<TripPerson> tripPeople, Map<String, Athlete> p
     subtitle: [
       if (trip.races.isNotEmpty) _date(trip.races.first.startsAt),
       if (trip.location != null) trip.location!,
-      '${list.length} people',
+      tr('{0} people', [list.length]),
     ].join(' · '),
     landscape: true,
     header: [
       ..._personHeader,
       for (final r in trip.races) '${r.title} (${_date(r.startsAt)})',
       ..._travelHeader(trip.askTravel, trip.askAccommodation, place: true),
-      'Note', 'Direttivo note',
+      tr('Note'), tr('Direttivo note'),
     ],
     rows: [
       for (final p in list)
@@ -208,10 +214,10 @@ Report balancesReport(String clubName, List<Family> families,
     }
   }
   return Report(
-    title: '$clubName – balances',
-    subtitle: '${_date(now)} · amounts in € · > 0 owes the club, < 0 credit · '
-        'total ${total.toStringAsFixed(2)}',
-    header: ['Family', 'Surname', 'Name', 'Balance', 'Waiting for approval'],
+    title: tr('{0} – balances', [clubName]),
+    subtitle: tr('{0} · amounts in € · > 0 owes the club, < 0 credit · '
+        'total {1}', [_date(now), total.toStringAsFixed(2)]),
+    header: [tr('Family'), tr('Surname'), tr('Name#first name'), tr('Balance'), tr('Waiting for approval')],
     rows: rows,
   );
 }
@@ -220,13 +226,17 @@ Report balancesReport(String clubName, List<Family> families,
 /// person's name; [titles] maps activity and trip ids to their titles.
 Report movementsReport(String clubName, List<LedgerEntry> entries,
     Map<String, String> titles, {required DateTime now}) {
-  const statuses = {'approved': 'approved', 'pending': 'waiting', 'rejected': 'rejected'};
+  final statuses = {
+    'approved': tr('approved'),
+    'pending': tr('waiting'),
+    'rejected': tr('rejected'),
+  };
   final list = [...entries]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   return Report(
-    title: '$clubName – balance entries',
-    subtitle: '${_date(now)} · amounts in € · > 0 owed to the club, < 0 paid or credit',
+    title: tr('{0} – balance entries', [clubName]),
+    subtitle: tr('{0} · amounts in € · > 0 owed to the club, < 0 paid or credit', [_date(now)]),
     landscape: true,
-    header: ['Date', 'Person', 'Kind', 'Activity / trip', 'Description', 'Amount', 'Status'],
+    header: [tr('Date'), tr('Person'), tr('Kind'), tr('Activity / trip'), tr('Description'), tr('Amount'), tr('Status')],
     rows: [
       for (final e in list)
         [

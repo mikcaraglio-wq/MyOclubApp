@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:web/web.dart' as web;
 
 import '../data/reports.dart';
+import '../l10n/l10n.dart';
 import 'helpers.dart';
 
 /// Downloads [report] as a CSV file that Excel opens directly.
@@ -40,9 +41,11 @@ void _download(JSAny content, String type, String fileName) {
 class ReportMenuButton extends StatelessWidget {
   final Future<Report> Function() makeReport;
   final bool csvOnly;
-  final String tooltip;
+
+  /// Null = "Export".
+  final String? tooltip;
   const ReportMenuButton(
-      {super.key, required this.makeReport, this.csvOnly = false, this.tooltip = 'Export'});
+      {super.key, required this.makeReport, this.csvOnly = false, this.tooltip});
 
   Future<void> _run(BuildContext context, String choice) async {
     try {
@@ -55,18 +58,18 @@ class ReportMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
-        tooltip: tooltip,
+        tooltip: tooltip ?? tr('Export'),
         icon: const Icon(Icons.download),
         onSelected: (v) => _run(context, v),
         itemBuilder: (_) => [
-          const PopupMenuItem(
+          PopupMenuItem(
               value: 'csv',
               child: ListTile(
-                  leading: Icon(Icons.table_view), title: Text('Download CSV (Excel)'))),
+                  leading: const Icon(Icons.table_view), title: Text(tr('Download CSV (Excel)')))),
           if (!csvOnly)
-            const PopupMenuItem(
+            PopupMenuItem(
                 value: 'pdf',
-                child: ListTile(leading: Icon(Icons.picture_as_pdf), title: Text('Download PDF'))),
+                child: ListTile(leading: const Icon(Icons.picture_as_pdf), title: Text(tr('Download PDF')))),
         ],
       );
 }

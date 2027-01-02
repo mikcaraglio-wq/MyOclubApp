@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/fiso_calendar.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 
@@ -70,7 +71,7 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
           if (_selected.contains(r.ref)) r.toDraft(widget.clubId, created: now)
       ]);
       if (!mounted) return;
-      showInfo(context, '${_selected.length} drafts created.');
+      showInfo(context, tr('{0} drafts created.', [_selected.length]));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -83,19 +84,19 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
     final existing = _imported[r.ref];
     final String? note;
     if (!r.canImport) {
-      note = 'Cancelled, already held or not confirmed by FISO';
+      note = tr('Cancelled, already held or not confirmed by FISO');
     } else if (existing == null) {
       note = null;
     } else if (DateUtils.isSameDay(existing, r.date)) {
-      note = 'Already imported';
+      note = tr('Already imported');
     } else {
-      note = 'Already imported, but with the date ${fmtDate(existing)}. '
-          'Change it in the activity.';
+      note = tr('Already imported, but with the date {0}. '
+          'Change it in the activity.', [fmtDate(existing)]);
     }
     final race = [
-      r.level == null ? 'No level' : 'Level ${r.level}',
+      r.level == null ? tr('No level') : tr('Level {0}', [r.level]),
       raceKinds[r.kind]!,
-      raceFormats[r.format] ?? 'format not recognised: set it in the draft',
+      raceFormats[r.format] ?? tr('format not recognised: set it in the draft'),
     ].join(' · ');
 
     return CheckboxListTile(
@@ -117,35 +118,35 @@ class _FisoImportScreenState extends State<FisoImportScreen> {
   Widget build(BuildContext context) {
     final races = _races;
     return Scaffold(
-      appBar: AppBar(title: const Text('Import FISO calendar')),
+      appBar: AppBar(title: Text(tr('Import FISO calendar'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const SelectableText(
-            '1. Open https://www.fiso.it/gare\n'
+          SelectableText(
+            tr('1. Open https://www.fiso.it/gare\n'
             '2. Filter: C-O, the year and the levels you want (e.g. 3° and '
             '4° livello, or 1° and 2° for your region); tap Applica\n'
             '3. Tap "Scarica in formato csv"\n'
             '4. Choose the downloaded file here. For other levels or regions, '
             'download another file and import it too: races already imported '
-            'are skipped.',
+            'are skipped.'),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             icon: const Icon(Icons.upload_file),
-            label: const Text('Choose file'),
+            label: Text(tr('Choose file')),
             onPressed: _busy ? null : _pickFile,
           ),
           if (_busy) const LinearProgressIndicator(),
           if (races != null) ...[
             const SizedBox(height: 12),
             if (races.isEmpty)
-              const Text('The file has no C-O races.'),
+              Text(tr('The file has no C-O races.')),
             for (final r in races) _tile(r),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _busy || _selected.isEmpty ? null : _import,
-              child: Text('Create ${_selected.length} drafts'),
+              child: Text(tr('Create {0} drafts', [_selected.length])),
             ),
           ],
         ],

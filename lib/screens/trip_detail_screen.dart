@@ -7,6 +7,7 @@ import '../data/reports.dart';
 import '../data/repository.dart';
 import '../data/travel_models.dart';
 import '../data/trip_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/budget_result.dart';
 import '../ui/helpers.dart';
@@ -113,16 +114,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Cancel ${athlete.firstName}?'),
+        title: Text(tr('Cancel {0}?', [athlete.firstName])),
         content: Text(late
-            ? 'Registration has closed. The costs the club has already paid '
-                'will be charged.'
-            : 'All races of the trip are cancelled too.'),
+            ? tr('Registration has closed. The costs the club has already paid '
+                'will be charged.')
+            : tr('All races of the trip are cancelled too.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Cancel registration')),
+              child: Text(tr('Cancel registration'))),
         ],
       ),
     );
@@ -178,7 +179,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             actions: [
               if (isAdmin)
                 IconButton(
-                    tooltip: 'Budget',
+                    tooltip: tr('Budget'),
                     icon: const Icon(Icons.euro),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) =>
@@ -187,7 +188,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             clubName: widget.membership.clubName, trip: t)))),
               if (isAdmin)
                 ReportMenuButton(
-                  tooltip: 'Export the people on the trip',
+                  tooltip: tr('Export the people on the trip'),
                   makeReport: () async => tripReport(
                     t,
                     await _repo.tripPeople(t.id!),
@@ -196,7 +197,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 ),
               if (isAdmin)
                 IconButton(
-                    tooltip: 'Edit trip',
+                    tooltip: tr('Edit trip'),
                     icon: const Icon(Icons.edit),
                     onPressed: () => _edit(t)),
             ],
@@ -208,8 +209,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               children: [
                 _TripInfo(trip: t),
                 const SizedBox(height: 8),
-                Text('Races', style: text.titleMedium),
-                if (t.races.isEmpty) const Text('No races yet.'),
+                Text(tr('Races'), style: text.titleMedium),
+                if (t.races.isEmpty) Text(tr('No races yet.')),
                 for (final r in t.races)
                   ListTile(
                     dense: true,
@@ -219,16 +220,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     subtitle: Text([
                       fmtDateTime(r.startsAt),
                       if (r.raceFormat != null) raceFormats[r.raceFormat] ?? r.raceFormat!,
-                      '${d.people.where((p) => p.races.containsKey(r.id)).length} running',
+                      tr('{0} running', [d.people.where((p) => p.races.containsKey(r.id)).length]),
                     ].join(' · ')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _openRace(r),
                   ),
                 const Divider(height: 32),
-                Text('Registration', style: text.titleMedium),
+                Text(tr('Registration'), style: text.titleMedium),
                 const SizedBox(height: 4),
                 if (d.family.isEmpty)
-                  const Text('Add yourself or your children in the Family tab first.'),
+                  Text(tr('Add yourself or your children in the Family tab first.')),
                 for (final a in d.family)
                   _PersonCard(
                     athlete: a,
@@ -245,7 +246,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       icon: const Icon(Icons.person_add_alt),
-                      label: const Text('Register someone else'),
+                      label: Text(tr('Register someone else')),
                       onPressed: () => _registerSomeone(t),
                     ),
                   ),
@@ -253,10 +254,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   BudgetResultCard(
                       entries: d.budget, names: {for (final a in d.family) a.id: a.fullName}),
                 const Divider(height: 32),
-                Text("Who's coming (${d.people.length})", style: text.titleMedium),
+                Text(tr("Who's coming ({0})", [d.people.length]), style: text.titleMedium),
                 if (isAdmin && d.people.isNotEmpty) _Summary(trip: t, people: d.people),
                 if (d.people.isEmpty)
-                  const Padding(padding: EdgeInsets.only(top: 8), child: Text('Nobody yet.')),
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('Nobody yet.'))),
                 for (final p in d.people) _PersonTile(person: p, trip: t),
               ],
             ),
@@ -287,7 +288,7 @@ class _TripInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Trip · ${activityStatuses[t.status] ?? t.status}',
+        Text(tr('Trip · {0}', [activityStatuses[t.status] ?? t.status]),
             style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 8),
         if (first != null)
@@ -296,8 +297,8 @@ class _TripInfo extends StatelessWidget {
                   ? fmtDate(first)
                   : '${fmtDate(first)} – ${fmtDate(last)}'),
         if (t.location != null && t.location!.isNotEmpty) row(Icons.place, t.location!),
-        if (t.regOpens != null) row(Icons.lock_open, 'Registration opens ${fmtDateTime(t.regOpens!)}'),
-        if (t.closes != null) row(Icons.how_to_reg, 'Registration closes ${fmtDateTime(t.closes!)}'),
+        if (t.regOpens != null) row(Icons.lock_open, tr('Registration opens {0}', [fmtDateTime(t.regOpens!)])),
+        if (t.closes != null) row(Icons.how_to_reg, tr('Registration closes {0}', [fmtDateTime(t.closes!)])),
         if (t.description != null && t.description!.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(t.description!),
@@ -333,7 +334,7 @@ class _PersonCard extends StatelessWidget {
     final active = r != null && r.isActive;
     final lines = <String>[
       if (r == null)
-        trip.registrationOpenNow ? 'Not registered' : 'Registration not open'
+        trip.registrationOpenNow ? tr('Not registered') : tr('Registration not open')
       else if (!active)
         registrationStatuses[r.status] ?? r.status
       else ...[
@@ -359,10 +360,10 @@ class _PersonCard extends StatelessWidget {
             ]),
           ),
           if (active) ...[
-            if (canChange) TextButton(onPressed: onRegister, child: const Text('Edit')),
-            TextButton(onPressed: onCancel, child: const Text('Cancel')),
+            if (canChange) TextButton(onPressed: onRegister, child: Text(tr('Edit'))),
+            TextButton(onPressed: onCancel, child: Text(tr('Cancel#registration'))),
           ] else if (canChange)
-            FilledButton(onPressed: onRegister, child: const Text('Register')),
+            FilledButton(onPressed: onRegister, child: Text(tr('Register'))),
         ]),
       ),
     );
@@ -370,7 +371,7 @@ class _PersonCard extends StatelessWidget {
 }
 
 String _racesText(Trip trip, Map<String, String?> races) {
-  if (races.isEmpty) return "Doesn't run";
+  if (races.isEmpty) return tr("Doesn't run");
   return [
     for (final r in trip.races)
       if (races.containsKey(r.id))
@@ -402,13 +403,13 @@ class _PersonTile extends StatelessWidget {
           Tooltip(message: t.carText, child: const Icon(Icons.directions_car, size: 18)),
         if (t.withClub != null)
           Tooltip(
-            message: t.withClub! ? 'Travels with the club' : 'Own travel',
+            message: t.withClub! ? tr('Travels with the club') : tr('Own travel'),
             child: Icon(Icons.directions_bus,
                 size: 18, color: t.withClub! ? null : Colors.grey.shade300),
           ),
         if (t.accommodation != null)
           Tooltip(
-            message: t.accommodation! ? 'Club accommodation' : 'Own accommodation',
+            message: t.accommodation! ? tr('Club accommodation') : tr('Own accommodation'),
             child: Icon(Icons.hotel,
                 size: 18, color: t.accommodation! ? null : Colors.grey.shade300),
           ),
@@ -420,7 +421,7 @@ class _PersonTile extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.lock_outline, size: 14, color: primary),
             const SizedBox(width: 4),
-            Expanded(child: Text('Direttivo: $adminNote', style: TextStyle(color: primary))),
+            Expanded(child: Text(tr('Direttivo: {0}', [adminNote]), style: TextStyle(color: primary))),
           ]),
       ]),
     );
@@ -442,7 +443,7 @@ class _Summary extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text([if (travel.isNotEmpty) travel, "$nonRunners don't run"].join(' · ')),
+          Text([if (travel.isNotEmpty) travel, tr("{0} don't run", [nonRunners])].join(' · ')),
           for (final r in trip.races) ...[
             const SizedBox(height: 6),
             Text(r.title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -457,12 +458,12 @@ class _Summary extends StatelessWidget {
     final counts = <String, int>{};
     for (final p in people) {
       if (!p.races.containsKey(raceId)) continue;
-      final c = p.races[raceId] == null ? 'No category' : categoryLabel(p.races[raceId]!);
+      final c = p.races[raceId] == null ? tr('No category') : categoryLabel(p.races[raceId]!);
       counts[c] = (counts[c] ?? 0) + 1;
     }
-    if (counts.isEmpty) return 'Nobody';
+    if (counts.isEmpty) return tr('Nobody');
     final total = counts.values.reduce((a, b) => a + b);
     final keys = counts.keys.toList()..sort();
-    return '$total running · ${keys.map((k) => '$k: ${counts[k]}').join(' · ')}';
+    return [tr('{0} running', [total]), for (final k in keys) '$k: ${counts[k]}'].join(' · ');
   }
 }

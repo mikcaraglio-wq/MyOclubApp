@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../l10n/l10n.dart';
 import '../ui/helpers.dart';
 
 /// "Forgot password?": sends a code by email, then asks for the code and the
@@ -59,7 +60,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         setState(() => _haveCode = true);
         // Supabase doesn't say whether the account exists, and neither do we.
         showInfo(context,
-            'If this email has an account, a code is on its way.');
+            tr('If this email has an account, a code is on its way.'));
       });
 
   Future<void> _savePassword() => _run((auth) async {
@@ -74,14 +75,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         }
         await auth.updateUser(UserAttributes(password: _password.text));
         if (!mounted) return;
-        showInfo(context, 'Password changed.');
+        showInfo(context, tr('Password changed.'));
         Navigator.pop(context);
       });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset password')),
+      appBar: AppBar(title: Text(tr('Reset password'))),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -93,18 +94,18 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(_haveCode
-                      ? 'Enter the code from the email and choose a new '
-                          'password. Check the spam folder too.'
-                      : 'We send a code to your login email.'),
+                      ? tr('Enter the code from the email and choose a new '
+                          'password. Check the spam folder too.')
+                      : tr('We send a code to your login email.')),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _email,
                     enabled: !_codeAccepted,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: InputDecoration(labelText: tr('Email')),
                     validator: (v) => (v == null || !v.contains('@'))
-                        ? 'Enter a valid email'
+                        ? tr('Enter a valid email')
                         : null,
                   ),
                   if (_haveCode) ...[
@@ -114,9 +115,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       keyboardType: TextInputType.number,
                       autofillHints: const [AutofillHints.oneTimeCode],
                       decoration:
-                          const InputDecoration(labelText: 'Code from the email'),
+                          InputDecoration(labelText: tr('Code from the email')),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Enter the code'
+                          ? tr('Enter the code')
                           : null,
                     ),
                     TextFormField(
@@ -124,9 +125,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       obscureText: true,
                       autofillHints: const [AutofillHints.newPassword],
                       decoration:
-                          const InputDecoration(labelText: 'New password'),
+                          InputDecoration(labelText: tr('New password')),
                       validator: (v) => (v == null || v.length < 8)
-                          ? 'At least 8 characters'
+                          ? tr('At least 8 characters')
                           : null,
                       onFieldSubmitted: (_) => _savePassword(),
                     ),
@@ -135,7 +136,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   FilledButton(
                     onPressed:
                         _busy ? null : (_haveCode ? _savePassword : _sendCode),
-                    child: Text(_haveCode ? 'Save new password' : 'Send code'),
+                    child: Text(_haveCode ? tr('Save new password') : tr('Send code')),
                   ),
                   // Also useful when the phone closed the app while the
                   // person was reading the email.
@@ -145,8 +146,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ? null
                           : () => setState(() => _haveCode = !_haveCode),
                       child: Text(_haveCode
-                          ? 'Send a new code'
-                          : 'I already have a code'),
+                          ? tr('Send a new code')
+                          : tr('I already have a code')),
                     ),
                 ],
               ),

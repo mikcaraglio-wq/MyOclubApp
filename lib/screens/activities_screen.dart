@@ -4,6 +4,7 @@ import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
 import '../data/trip_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import 'activity_detail_screen.dart';
@@ -101,14 +102,14 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.event),
-            title: const Text('Activity'),
-            subtitle: const Text('A competition, training, camp, event…'),
+            title: Text(tr('Activity')),
+            subtitle: Text(tr('A competition, training, camp, event…')),
             onTap: () => Navigator.pop(ctx, 'activity'),
           ),
           ListTile(
             leading: const Icon(Icons.luggage),
-            title: const Text('Trip'),
-            subtitle: const Text('Several races on one journey, e.g. Coppa Italia 1+2'),
+            title: Text(tr('Trip')),
+            subtitle: Text(tr('Several races on one journey, e.g. Coppa Italia 1+2')),
             onTap: () => Navigator.pop(ctx, 'trip'),
           ),
         ]),
@@ -136,7 +137,7 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
       floatingActionButton: widget.membership.isAdmin
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.add),
-              label: const Text('New activity'),
+              label: Text(tr('New activity')),
               onPressed: _create,
             )
           : null,
@@ -171,19 +172,19 @@ class _ActivitiesScreenState extends State<ActivitiesScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       icon: const Icon(Icons.upload_file),
-                      label: const Text('Import FISO calendar'),
+                      label: Text(tr('Import FISO calendar')),
                       onPressed: _import,
                     ),
                   ),
                 if (upcoming.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No upcoming activities.'),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(tr('No upcoming activities.')),
                   ),
                 for (final i in upcoming) card(i),
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  Text('Recent', style: Theme.of(context).textTheme.titleSmall),
+                  Text(tr('Recent'), style: Theme.of(context).textTheme.titleSmall),
                   for (final i in past) card(i),
                 ],
               ],
@@ -209,14 +210,14 @@ class _ActivityCard extends StatelessWidget {
       [fmtDate(a.startsAt), if (a.location != null && a.location!.isNotEmpty) a.location!]
           .join(' · '),
       if (a.status == 'open' && a.regCloses != null)
-        'Registration closes ${fmtDateTime(a.regCloses!)}',
-      a.capacity != null ? '$count / ${a.capacity} registered' : '$count registered',
+        tr('Registration closes {0}', [fmtDateTime(a.regCloses!)]),
+      a.capacity != null ? tr('{0} / {1} registered', [count, a.capacity]) : tr('{0} registered', [count]),
     ];
     final chip = switch (a.status) {
-      'draft' => 'Draft',
-      'closed' => 'Closed',
-      'completed' => 'Completed',
-      _ => a.registrationOpenNow ? null : 'Not open',
+      'draft' => tr('Draft'),
+      'closed' => tr('Closed'),
+      'completed' => tr('Completed'),
+      _ => a.registrationOpenNow ? null : tr('Not open'),
     };
 
     return Card(
@@ -254,21 +255,21 @@ class _TripCard extends StatelessWidget {
     final first = t.firstDay;
     final last = t.lastDay;
     final dates = first == null
-        ? 'No races yet'
+        ? tr('No races yet')
         : (last == null || fmtDate(first) == fmtDate(last)
             ? fmtDate(first)
             : '${fmtDate(first)} – ${fmtDate(last)}');
     final lines = <String>[
       [dates, if (t.location != null && t.location!.isNotEmpty) t.location!].join(' · '),
       if (t.races.isNotEmpty) t.races.map((r) => r.title).join(' · '),
-      if (t.status == 'open' && t.closes != null) 'Registration closes ${fmtDateTime(t.closes!)}',
-      '$count registered',
+      if (t.status == 'open' && t.closes != null) tr('Registration closes {0}', [fmtDateTime(t.closes!)]),
+      tr('{0} registered', [count]),
     ];
     final chip = switch (t.status) {
-      'draft' => 'Draft',
-      'closed' => 'Closed',
-      'completed' => 'Completed',
-      _ => t.registrationOpenNow ? null : 'Not open',
+      'draft' => tr('Draft'),
+      'closed' => tr('Closed'),
+      'completed' => tr('Completed'),
+      _ => t.registrationOpenNow ? null : tr('Not open'),
     };
     return Card(
       child: ListTile(

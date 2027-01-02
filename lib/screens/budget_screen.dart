@@ -6,6 +6,7 @@ import '../data/budget_repository.dart';
 import '../data/reports.dart';
 import '../data/travel_models.dart';
 import '../data/trip_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/budget_pdf.dart';
 import '../ui/dates.dart';
 import '../ui/departure_colors.dart';
@@ -63,7 +64,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   Future<void> _save(Budget b) async {
     if (!_form.currentState!.validate()) {
-      showInfo(context, 'Some values are not valid: check the fields in red.');
+      showInfo(context, tr('Some values are not valid: check the fields in red.'));
       return;
     }
     setState(() => _busy = true);
@@ -72,7 +73,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           clubId: widget.clubId, tripId: widget.trip?.id, activityId: widget.activity?.id);
       if (mounted) {
         setState(() => _dirty = false);
-        showInfo(context, 'Budget saved.');
+        showInfo(context, tr('Budget saved.'));
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -83,19 +84,19 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   Future<void> _close(Budget b) async {
     if (!_form.currentState!.validate()) {
-      showInfo(context, 'Some values are not valid: check the fields in red.');
+      showInfo(context, tr('Some values are not valid: check the fields in red.'));
       return;
     }
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Close the budget?'),
-        content: const Text('Each total is written into the club balance: the families '
+        title: Text(tr('Close the budget?')),
+        content: Text(tr('Each total is written into the club balance: the families '
             'see what they owe or what the club owes them, and can pay. The budget '
-            'can no longer be changed unless you reopen it.'),
+            'can no longer be changed unless you reopen it.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Close'))),
         ],
       ),
     );
@@ -116,12 +117,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reopen the budget?'),
-        content: const Text('Its amounts are taken out of the club balance until you '
-            'close it again. Payments already made stay.'),
+        title: Text(tr('Reopen the budget?')),
+        content: Text(tr('Its amounts are taken out of the club balance until you '
+            'close it again. Payments already made stay.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reopen')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Reopen'))),
         ],
       ),
     );
@@ -142,7 +143,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   void _pdf(Budget b) {
     try {
       downloadPdfFile(budgetPdf(b, title: widget.title, clubName: widget.clubName),
-          fileNameFrom('budget ${widget.title}', 'pdf'));
+          fileNameFrom(tr('budget {0}', [widget.title]), 'pdf'));
     } catch (e) {
       showError(context, e);
     }
@@ -153,10 +154,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Leave without saving?'),
+        title: Text(tr('Leave without saving?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Leave')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Stay'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Leave'))),
         ],
       ),
     );
@@ -179,11 +180,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
           },
           child: Scaffold(
             appBar: AppBar(
-              title: Text('Budget · ${widget.title}'),
+              title: Text(tr('Budget · {0}', [widget.title])),
               actions: [
                 if (b != null)
                   IconButton(
-                      tooltip: 'Download PDF',
+                      tooltip: tr('Download PDF'),
                       icon: const Icon(Icons.picture_as_pdf_outlined),
                       onPressed: _busy ? null : () => _pdf(b)),
               ],
@@ -214,15 +215,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
             Expanded(
               child: Text(
                 _dirty
-                    ? 'Changes not saved: they are lost if you reload the page.'
-                    : 'No changes to save.',
+                    ? tr('Changes not saved: they are lost if you reload the page.')
+                    : tr('No changes to save.'),
                 style: TextStyle(color: _dirty ? scheme.onErrorContainer : null),
               ),
             ),
             const SizedBox(width: 12),
             FilledButton.icon(
               icon: const Icon(Icons.save_outlined),
-              label: const Text('Save changes'),
+              label: Text(tr('Save changes')),
               onPressed: _busy || !_dirty ? null : () => _save(b),
             ),
           ]),
@@ -245,48 +246,50 @@ class _BudgetScreenState extends State<BudgetScreen> {
           child: ListTile(
             leading: Icon(b.isFinal ? Icons.lock : Icons.edit_note),
             title: Text(b.isFinal
-                ? 'Closed${b.finalizedAt == null ? '' : ' on ${fmtDate(b.finalizedAt!)}'}'
-                : 'Draft'),
+                ? (b.finalizedAt == null
+                    ? tr('Closed#budget')
+                    : tr('Closed on {0}', [fmtDate(b.finalizedAt!)]))
+                : tr('Draft')),
             subtitle: Text(b.isFinal
-                ? 'The totals are in the club balance: the families see them.'
-                : 'Only admins see it. Close it when the costs are final.'),
+                ? tr('The totals are in the club balance: the families see them.')
+                : tr('Only admins see it. Close it when the costs are final.')),
             trailing: b.isFinal
                 ? OutlinedButton(
-                    onPressed: _busy ? null : () => _reopen(b), child: const Text('Reopen'))
+                    onPressed: _busy ? null : () => _reopen(b), child: Text(tr('Reopen')))
                 : FilledButton(
                     onPressed: _busy || b.lines.isEmpty ? null : () => _close(b),
-                    child: const Text('Close budget')),
+                    child: Text(tr('Close budget'))),
           ),
         ),
         const SizedBox(height: 8),
-        const Text('Empty fields use the default shown in grey: the registration, '
+        Text(tr('Empty fields use the default shown in grey: the registration, '
             'or the FISO entry fee (– = not entered in that race). Travel and accommodation (0–1): 1 = all with the '
-            'club, 0 = not with the club, e.g. 0.5 for half the trip.'),
+            'club, 0 = not with the club, e.g. 0.5 for half the trip.')),
         if (b.hasDepartures)
-          const Text('People are grouped and coloured by the place they leave from: '
+          Text(tr('People are grouped and coloured by the place they leave from: '
               'the registration, or the postcode of their address. People not '
-              'travelling with the club are at the end, without colour.'),
+              'travelling with the club are at the end, without colour.')),
         const SizedBox(height: 8),
         Wrap(spacing: 24, runSpacing: 4, children: [
-          Text('Cars: ${formatEuro(b.carsTotal)}'),
-          Text('Accommodation: ${formatEuro(b.accommodationTotal)}'),
-          Text('Entry fees: ${formatEuro(b.feesTotal)}'),
+          Text(tr('Cars: {0}', [formatEuro(b.carsTotal)])),
+          Text(tr('Accommodation: {0}', [formatEuro(b.accommodationTotal)])),
+          Text(tr('Entry fees: {0}', [formatEuro(b.feesTotal)])),
         ]),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: Text('People', style: text.titleMedium)),
+          Expanded(child: Text(tr('People'), style: text.titleMedium)),
           if (edit && b.lines.isNotEmpty)
             TextButton.icon(
               icon: const Icon(Icons.add),
-              label: const Text('Add block'),
+              label: Text(tr('Add block')),
               onPressed: b.blocks.length >= BudgetBlock.maxPerBudget
                   ? null
                   : () => _addBlock(b),
             ),
         ]),
-        const Text('A block is another cost, e.g. a dinner: what the club and the '
-            'people paid for it is shared by weight.'),
-        if (b.lines.isEmpty) const Text('Nobody registered yet.'),
+        Text(tr('A block is another cost, e.g. a dinner: what the club and the '
+            'people paid for it is shared by weight.')),
+        if (b.lines.isEmpty) Text(tr('Nobody registered yet.')),
         if (b.lines.isNotEmpty) ...[
           _peopleTable(b, edit),
           const SizedBox(height: 16),
@@ -295,10 +298,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
           _expenses(b),
         ],
         const SizedBox(height: 24),
-        Text('Waiver from the club', style: text.titleMedium),
-        const Text('Given to each person with the right for the club waiver: juniors, '
+        Text(tr('Waiver from the club'), style: text.titleMedium),
+        Text(tr('Given to each person with the right for the club waiver: juniors, '
             'unless changed in the profile. A new amount here replaces all the waivers '
-            'typed in the table.'),
+            'typed in the table.')),
         Row(children: [
           const Text('€ '),
           _NumField(
@@ -310,30 +313,33 @@ class _BudgetScreenState extends State<BudgetScreen> {
             onChanged: (v) => _changed(() => b.juniorWaiver = v ?? 0),
           ),
           const SizedBox(width: 12),
-          Text('× ${b.lines.where((l) => l.hasWaiverRight).length} with the right'),
+          Text(tr('× {0} with the right', [b.lines.where((l) => l.hasWaiverRight).length])),
         ]),
         const SizedBox(height: 24),
-        Text('Cars', style: text.titleMedium),
-        Text('Every person whose car drove athletes. The car\'s cost is paid back '
-            'to its owner and shared among ${b.hasDepartures ? 'the people leaving from '
-                'the same place' : 'everyone'} by their travel share.'),
+        Text(tr('Cars'), style: text.titleMedium),
+        Text(b.hasDepartures
+            ? tr('Every person whose car drove athletes. The car\'s cost is paid back '
+                'to its owner and shared among the people leaving from the same '
+                'place by their travel share.')
+            : tr('Every person whose car drove athletes. The car\'s cost is paid back '
+                'to its owner and shared among everyone by their travel share.')),
         if (b.hasDepartures)
           for (final place in departures.keys)
             if (b.lines.any((l) => l.isTravelling && l.leavesFrom == place)) _placeSummary(b, place),
-        if (drivers.isEmpty) const Text('No car yet: tick "Car" in the table above.'),
+        if (drivers.isEmpty) Text(tr('No car yet: tick "Car" in the table above.')),
         if (drivers.isNotEmpty) _scroll(_carsTable(b, drivers, edit)),
         const SizedBox(height: 24),
         Row(children: [
-          Expanded(child: Text('Accommodation', style: text.titleMedium)),
+          Expanded(child: Text(tr('Accommodation'), style: text.titleMedium)),
           if (edit)
             TextButton.icon(
               icon: const Icon(Icons.add),
-              label: const Text('Add accommodation'),
+              label: Text(tr('Add accommodation')),
               onPressed: () => _changed(() => b.accommodations.add(BudgetAccommodation())),
             ),
         ]),
-        const Text('Shared among everyone by their accommodation share. If a person paid, '
-            'the amount goes under "Owed: accom." in their row.'),
+        Text(tr('Shared among everyone by their accommodation share. If a person paid, '
+            'the amount goes under "Owed: accom." in their row.')),
         if (b.accommodations.isNotEmpty) _scroll(_accommodationTable(b, edit)),
       ],
     );
@@ -350,8 +356,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       color: _placeColor(place),
       child: Text(
-        '${departures[place]}: cars ${formatEuro(cost)}'
-        '${unpaid ? ' – nobody to share them: all travel shares are 0' : shares == 0 ? '' : ' ÷ ${_fmt(shares)} travel shares = ${formatEuro(cost / shares)}'}',
+        [
+          tr('{0}: cars {1}', [departures[place], formatEuro(cost)]),
+          if (unpaid)
+            tr(' – nobody to share them: all travel shares are 0')
+          else if (shares > 0)
+            tr(' ÷ {0} travel shares = {1}', [_fmt(shares), formatEuro(cost / shares)]),
+        ].join(),
         style: unpaid ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
       ),
     );
@@ -406,18 +417,18 @@ class _BudgetScreenState extends State<BudgetScreen> {
     Widget money(double v) => Text(formatEuro(v));
     final List<_Column<BudgetLine>> name = [
       (
-        column: _col('Name', numeric: false),
+        column: _col(tr('Name'), numeric: false),
         cell: (l) => Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l.name),
                 if (l.cancelledLate)
-                  Text('cancelled late',
+                  Text(tr('cancelled late'),
                       style: TextStyle(
                           fontSize: 12, color: Theme.of(context).colorScheme.error)),
                 if (!l.isRegistered)
-                  const Text('not registered', style: TextStyle(fontSize: 12)),
+                  Text(tr('not registered'), style: const TextStyle(fontSize: 12)),
               ],
             ),
       ),
@@ -425,15 +436,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
     final List<_Column<BudgetLine>> entry = [
       if (b.hasClasses)
-        (column: _col('Class', numeric: false), cell: (l) => Text(l.className ?? '–')),
+        (column: _col(tr('Class'), numeric: false), cell: (l) => Text(l.className ?? '–')),
       for (final r in b.races)
         (
-          column: _raceColumn('Class', r, numeric: false),
+          column: _raceColumn(tr('Class'), r, numeric: false),
           cell: (l) => Text(l.raceClasses[r.id] ?? '–'),
         ),
       if (b.races.isEmpty)
         (
-          column: _col('Due:\nentry fee'),
+          column: _col(tr('Due:\nentry fee')),
           cell: (l) => _NumField(
                 enabled: edit,
                 key: ValueKey('${l.athleteId}-fee'),
@@ -444,7 +455,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         ),
       for (final r in b.races)
         (
-          column: _raceColumn('Due: entry fee', r),
+          column: _raceColumn(tr('Due: entry fee'), r),
           cell: (l) => _NumField(
                 enabled: edit,
                 key: ValueKey('${l.athleteId}-fee-${r.id}'),
@@ -458,7 +469,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
         ),
       (
-        column: _col('Owed:\nwaiver'),
+        column: _col(tr('Owed:\nwaiver')),
         cell: (l) => _NumField(
               enabled: edit,
               // A new waiver from the club empties these fields: new keys.
@@ -476,7 +487,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final List<_Column<BudgetLine>> travel = [
       if (b.hasDepartures)
         (
-          column: _col('Leaves\nfrom', numeric: false),
+          column: _col(tr('Leaves\nfrom'), numeric: false),
           cell: (l) => !edit || !l.isTravelling
               ? Text(l.isTravelling ? departures[l.leavesFrom]! : '–')
               : DropdownButton<String>(
@@ -493,7 +504,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 ),
         ),
       (
-        column: _col('Travel\n0–1'),
+        column: _col(tr('Travel\n0–1')),
         // Sorted only when leaving the field: while typing "0.5" the first
         // "0" would already move the person to the end.
         cell: (l) => Focus(
@@ -513,7 +524,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
       ),
       (
-        column: _col('Car', numeric: false),
+        column: _col(tr('Car'), numeric: false),
         cell: (l) => Checkbox(
               value: l.drivesCar,
               onChanged: edit
@@ -524,13 +535,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   : null,
             ),
       ),
-      (column: _col('Due:\ntravel'), cell: (l) => money(b.travelCost(l))),
-      (column: _col('Owed:\ncar'), cell: (l) => money(b.carRefund(l))),
+      (column: _col(tr('Due:\ntravel')), cell: (l) => money(b.travelCost(l))),
+      (column: _col(tr('Owed:\ncar')), cell: (l) => money(b.carRefund(l))),
     ];
 
     final List<_Column<BudgetLine>> accommodation = [
       (
-        column: _col('Accom.\n0–1'),
+        column: _col(tr('Accom.\n0–1')),
         cell: (l) => _NumField(
               enabled: edit,
               key: ValueKey('${l.athleteId}-accommodation'),
@@ -540,15 +551,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
               onChanged: (v) => _changed(() => l.accommodation = v),
             ),
       ),
-      (column: _col('Due:\naccom.'), cell: (l) => money(b.accommodationCost(l))),
-      (column: _col('Owed:\naccom.'), cell: (l) => money(b.accommodationPaid(l))),
+      (column: _col(tr('Due:\naccom.')), cell: (l) => money(b.accommodationCost(l))),
+      (column: _col(tr('Owed:\naccom.')), cell: (l) => money(b.accommodationPaid(l))),
     ];
 
     // Only in budgets made before the blocks.
     final List<_Column<BudgetLine>> oldOther = [
       if (b.hasOldOther) ...[
         (
-          column: _col('Due:\nother'),
+          column: _col(tr('Due:\nother')),
           cell: (l) => _NumField(
                 enabled: edit,
                 key: ValueKey('${l.athleteId}-otherDue'),
@@ -559,7 +570,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
         ),
         (
-          column: _col('Owed:\nother'),
+          column: _col(tr('Owed:\nother')),
           cell: (l) => _NumField(
                 enabled: edit,
                 key: ValueKey('${l.athleteId}-other'),
@@ -595,7 +606,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         accommodation,
         for (final k in b.blocks) _blockColumns(b, k, edit),
         oldOther,
-        [(column: _col('Total'), cell: (l) => _TotalCell(b.total(l)))],
+        [(column: _col(tr('Total')), cell: (l) => _TotalCell(b.total(l)))],
       ]))),
     ]);
   }
@@ -608,17 +619,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
             label: Row(children: [
               if (edit)
                 PopupMenuButton<VoidCallback>(
-                  tooltip: 'Change ${k.name}',
+                  tooltip: tr('Change {0}', [k.name]),
                   icon: const Icon(Icons.more_vert, size: 18),
                   onSelected: (f) => f(),
                   itemBuilder: (_) => [
                     PopupMenuItem(
-                        value: () => _renameBlock(k), child: const Text('Rename')),
+                        value: () => _renameBlock(k), child: Text(tr('Rename'))),
                     PopupMenuItem(
-                        value: () => _removeBlock(b, k), child: const Text('Remove')),
+                        value: () => _removeBlock(b, k), child: Text(tr('Remove'))),
                   ],
                 ),
-              _blockLabel('Owed:', k),
+              _blockLabel(tr('Owed:'), k),
             ]),
           ),
           cell: (l) => _NumField(
@@ -631,7 +642,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
         ),
         (
-          column: _col('Weight\n0–1'),
+          column: _col(tr('Weight\n0–1')),
           cell: (l) => _NumField(
                 enabled: edit,
                 key: ValueKey('${l.athleteId}-${k.id}-weight'),
@@ -643,7 +654,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
         ),
         (
-          column: DataColumn(numeric: true, label: _blockLabel('Due:', k)),
+          column: DataColumn(numeric: true, label: _blockLabel(tr('Due:'), k)),
           cell: (l) => Text(formatEuro(b.blockCost(k, l))),
         ),
       ];
@@ -657,20 +668,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   Future<void> _addBlock(Budget b) async {
     final name = await askText(context,
-        title: 'Add block', label: 'Name, e.g. Dinner');
+        title: tr('Add block'), label: tr('Name, e.g. Dinner'));
     if (name == null || name.trim().isEmpty || !mounted) return;
     _changed(() => b.blocks.add(BudgetBlock(name: name.trim())));
   }
 
   Future<void> _renameBlock(BudgetBlock k) async {
-    final name = await askText(context, title: 'Rename block', label: 'Name', initial: k.name);
+    final name = await askText(context, title: tr('Rename block'), label: tr('Name'), initial: k.name);
     if (name == null || name.trim().isEmpty || !mounted) return;
     _changed(() => k.name = name.trim());
   }
 
   Future<void> _removeBlock(Budget b, BudgetBlock k) async {
     final ok = await confirmDelete(context,
-        title: 'Remove ${k.name}?', message: 'Its amounts and weights are removed.');
+        title: tr('Remove {0}?', [k.name]), message: tr('Its amounts and weights are removed.'));
     if (ok && mounted) _changed(() => b.removeBlock(k));
   }
 
@@ -683,13 +694,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
         );
     return _blockTable<Budget>(
       [
-        [(column: _col('Club', numeric: false), cell: (_) => Text(widget.clubName))],
-        [money('Paid:\nentry fees', b.feesTotal)],
-        [money('Paid:\naccom.', b.clubAccommodation)],
+        [(column: _col(tr('Club'), numeric: false), cell: (_) => Text(widget.clubName))],
+        [money(tr('Paid:\nentry fees'), b.feesTotal)],
+        [money(tr('Paid:\naccom.'), b.clubAccommodation)],
         for (final k in b.blocks)
           [
             (
-              column: DataColumn(numeric: true, label: _blockLabel('Paid:', k)),
+              column: DataColumn(numeric: true, label: _blockLabel(tr('Paid:'), k)),
               cell: (_) => _NumField(
                     enabled: edit,
                     key: ValueKey('club-${k.id}'),
@@ -699,14 +710,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ),
             ),
           ],
-        [if (b.hasOldOther) money('Paid:\nother', b.clubOldOther)],
+        [if (b.hasOldOther) money(tr('Paid:\nother'), b.clubOldOther)],
         [
-          money('Paid\nin total', b.clubPaid),
-          money('Back from\nthe people', b.peopleTotal),
+          money(tr('Paid\nin total'), b.clubPaid),
+          money(tr('Back from\nthe people'), b.peopleTotal),
         ],
         [
-          money('Waivers\ngiven', b.waiversTotal),
-          money('Cost for\nthe club', b.clubCost, bold: true),
+          money(tr('Waivers\ngiven'), b.waiversTotal),
+          money(tr('Cost for\nthe club'), b.clubCost, bold: true),
         ],
       ],
       [b],
@@ -718,19 +729,19 @@ class _BudgetScreenState extends State<BudgetScreen> {
   /// All expenses, and who bears them in the end.
   Widget _expenses(Budget b) {
     final parts = [
-      'entry fees ${formatEuro(b.feesTotal)}',
-      'travel ${formatEuro(b.carsTotal)}',
-      'accommodation ${formatEuro(b.accommodationTotal)}',
+      tr('entry fees {0}', [formatEuro(b.feesTotal)]),
+      tr('travel {0}', [formatEuro(b.carsTotal)]),
+      tr('accommodation {0}', [formatEuro(b.accommodationTotal)]),
       for (final k in b.blocks) '${k.name} ${formatEuro(b.blockTotal(k))}',
-      if (b.hasOldOther) 'other ${formatEuro(b.lines.fold(0.0, (s, l) => s + l.otherDue))}',
+      if (b.hasOldOther) tr('other {0}', [formatEuro(b.lines.fold(0.0, (s, l) => s + l.otherDue))]),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Expenses: ${parts.join(' + ')} = ${formatEuro(b.expenses)}'),
-      Text('Paid in the end by: people ${formatEuro(b.expenses - b.clubCost)} + '
-          'club ${formatEuro(b.clubCost)} = ${formatEuro(b.expenses)}'),
+      Text(tr('Expenses: {0} = {1}', [parts.join(' + '), formatEuro(b.expenses)])),
+      Text(tr('Paid in the end by: people {0} + '
+          'club {1} = {2}', [formatEuro(b.expenses - b.clubCost), formatEuro(b.clubCost), formatEuro(b.expenses)])),
       if (b.notShared > 0.005)
-        Text('${formatEuro(b.notShared)} is left to the club because nobody shares it: '
-            'check the 0–1 columns.',
+        Text(tr('{0} is left to the club because nobody shares it: '
+            'check the 0–1 columns.', [formatEuro(b.notShared)]),
             style: TextStyle(color: Theme.of(context).colorScheme.error)),
     ]);
   }
@@ -738,7 +749,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   /// Who paid for an accommodation: the club or anyone with a profile.
   Widget _payerField(Budget b, BudgetAccommodation a, bool edit) {
     String name(String? id) => id == null
-        ? 'Club'
+        ? tr('Club')
         : b.lines.where((l) => l.athleteId == id).firstOrNull?.name ?? '?';
     if (!edit) return Text(name(a.paidBy));
     const choose = 'choose'; // not an id: opens the list of people
@@ -747,15 +758,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
       value: a.paidBy,
       underline: const SizedBox(),
       items: [
-        const DropdownMenuItem(value: null, child: Text('Club')),
+        DropdownMenuItem(value: null, child: Text(tr('Club'))),
         if (a.paidBy != null)
           DropdownMenuItem(value: a.paidBy, child: Text(name(a.paidBy))),
-        const DropdownMenuItem(value: choose, child: Text('Choose a person…')),
+        DropdownMenuItem(value: choose, child: Text(tr('Choose a person…'))),
       ],
       onChanged: (v) async {
         if (v == a.paidBy) return;
         if (v == null) return _changed(() => b.setPayer(a, null));
-        final p = await pickClubPerson(context, widget.clubId, title: 'Who paid?');
+        final p = await pickClubPerson(context, widget.clubId, title: tr('Who paid?'));
         if (p == null || !mounted) return;
         _changed(() => b.setPayer(a, p.id, name: '${p.lastName} ${p.firstName}'));
       },
@@ -777,14 +788,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
   DataTable _carsTable(Budget b, List<(BudgetLine, BudgetCar)> drivers, bool edit) =>
       DataTable(
         columnSpacing: 16,
-        columns: const [
-          DataColumn(label: Text('Car of')),
-          DataColumn(label: Text('Km'), numeric: true),
-          DataColumn(label: Text('€ per km'), numeric: true),
-          DataColumn(label: Text('Fuel €'), numeric: true),
-          DataColumn(label: Text('Highway €'), numeric: true),
-          DataColumn(label: Text('Other €'), numeric: true),
-          DataColumn(label: Text('Car total'), numeric: true),
+        columns: [
+          DataColumn(label: Text(tr('Car of'))),
+          DataColumn(label: Text(tr('Km')), numeric: true),
+          DataColumn(label: Text(tr('€ per km')), numeric: true),
+          DataColumn(label: Text(tr('Fuel €')), numeric: true),
+          DataColumn(label: Text(tr('Highway €')), numeric: true),
+          DataColumn(label: Text(tr('Other €')), numeric: true),
+          DataColumn(label: Text(tr('Car total')), numeric: true),
         ],
         rows: [
           for (final (line, car) in drivers)
@@ -833,11 +844,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   DataTable _accommodationTable(Budget b, bool edit) => DataTable(
         columnSpacing: 16,
-        columns: const [
-          DataColumn(label: Text('Accommodation')),
-          DataColumn(label: Text('Total cost €'), numeric: true),
-          DataColumn(label: Text('Paid by')),
-          DataColumn(label: Text('')),
+        columns: [
+          DataColumn(label: Text(tr('Accommodation'))),
+          DataColumn(label: Text(tr('Total cost €')), numeric: true),
+          DataColumn(label: Text(tr('Paid by'))),
+          const DataColumn(label: Text('')),
         ],
         rows: [
           for (final a in b.accommodations)
@@ -848,8 +859,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   key: ValueKey('${a.id}-name'),
                   enabled: edit,
                   initialValue: a.name,
-                  decoration: const InputDecoration(
-                      isDense: true, hintText: 'e.g. Hotel Roma, 2 nights'),
+                  decoration: InputDecoration(
+                      isDense: true, hintText: tr('e.g. Hotel Roma, 2 nights')),
                   onChanged: (v) => _changed(() => a.name = v.trim()),
                 ),
               )),
@@ -864,7 +875,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               DataCell(_payerField(b, a, edit)),
               DataCell(edit
                   ? IconButton(
-                      tooltip: 'Remove',
+                      tooltip: tr('Remove'),
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () => _changed(() => b.removeAccommodation(a)),
                     )
@@ -955,7 +966,7 @@ class _NumField extends StatelessWidget {
   String? _error(String? s) {
     if (s == null || s.trim().isEmpty) return null;
     final v = parse(s);
-    if (v == null) return 'Number';
+    if (v == null) return tr('Number');
     if (!allowNegative && v < 0) return '≥ 0';
     if (max != null && v > max!) return '≤ ${max!.toStringAsFixed(0)}';
     return null;
@@ -990,7 +1001,7 @@ class _TotalCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final owes = total > 0.005;
     return Tooltip(
-      message: owes ? 'Owes the club' : 'The club owes them',
+      message: owes ? tr('Owes the club') : tr('The club owes them'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(

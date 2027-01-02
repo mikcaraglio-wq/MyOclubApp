@@ -4,6 +4,7 @@ import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/budget_result.dart';
 import '../ui/helpers.dart';
@@ -108,17 +109,17 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Cancel ${athlete.firstName}?'),
+        title: Text(tr('Cancel {0}?', [athlete.firstName])),
         content: Text(free
-            ? 'Free cancellation is still possible.'
-            : 'The free cancellation deadline has passed. The costs the club '
-                'has already paid will be charged.'),
+            ? tr('Free cancellation is still possible.')
+            : tr('The free cancellation deadline has passed. The costs the club '
+                'has already paid will be charged.')),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+              onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Cancel registration')),
+              child: Text(tr('Cancel registration'))),
         ],
       ),
     );
@@ -172,7 +173,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
               // A race of a trip has its budget in the trip.
               if (isAdmin && a.tripId == null)
                 IconButton(
-                    tooltip: 'Budget',
+                    tooltip: tr('Budget'),
                     icon: const Icon(Icons.euro),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) =>
@@ -181,12 +182,12 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                             clubName: widget.membership.clubName, activity: a)))),
               if (isAdmin && a.tripId == null)
                 IconButton(
-                    tooltip: 'Registrations',
+                    tooltip: tr('Registrations'),
                     icon: const Icon(Icons.list_alt),
                     onPressed: () => _openAdminList(d)),
               if (isAdmin)
                 IconButton(
-                    tooltip: 'Edit activity',
+                    tooltip: tr('Edit activity'),
                     icon: const Icon(Icons.edit),
                     onPressed: () => _edit(a)),
             ],
@@ -200,22 +201,22 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                     activity: a,
                     registered: d.participants.where((p) => !p.comingAlong).length),
                 const Divider(height: 32),
-                Text('Registration', style: text.titleMedium),
+                Text(tr('Registration'), style: text.titleMedium),
                 const SizedBox(height: 4),
                 if (a.tripId != null) ...[
-                  const Text('This race is part of a trip: register for the trip, '
-                      'and choose there the races you run.'),
+                  Text(tr('This race is part of a trip: register for the trip, '
+                      'and choose there the races you run.')),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       icon: const Icon(Icons.luggage),
-                      label: const Text('Go to the trip'),
+                      label: Text(tr('Go to the trip')),
                       onPressed: () => _openTrip(a.tripId!),
                     ),
                   ),
                 ] else ...[
                 if (d.athletes.isEmpty)
-                  const Text('Add yourself or your children in the Family tab first.'),
+                  Text(tr('Add yourself or your children in the Family tab first.')),
                 for (final ath in d.athletes)
                   _AthleteRegistrationTile(
                     athlete: ath,
@@ -230,7 +231,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       icon: const Icon(Icons.person_add_alt),
-                      label: const Text('Register someone else'),
+                      label: Text(tr('Register someone else')),
                       onPressed: () => _registerSomeone(d),
                     ),
                   ),
@@ -240,11 +241,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                       entries: d.budget,
                       names: {for (final a in d.athletes) a.id: a.fullName}),
                 const Divider(height: 32),
-                Text("Who's coming (${d.participants.length})", style: text.titleMedium),
+                Text(tr("Who's coming ({0})", [d.participants.length]), style: text.titleMedium),
                 if (d.participants.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Text('Nobody yet.'),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(tr('Nobody yet.')),
                   ),
                 for (final p in d.participants) _ParticipantTile(participant: p),
               ],
@@ -284,10 +285,10 @@ class _InfoBlock extends StatelessWidget {
         if (a.location != null && a.location!.isNotEmpty) row(Icons.place, a.location!),
         if (a.tripId == null) ...[
           if (a.regCloses != null)
-            row(Icons.how_to_reg, 'Registration closes ${fmtDateTime(a.regCloses!)}'),
+            row(Icons.how_to_reg, tr('Registration closes {0}', [fmtDateTime(a.regCloses!)])),
           if (a.cancelDeadline != null)
-            row(Icons.event_busy, 'Free cancellation until ${fmtDateTime(a.cancelDeadline!)}'),
-          if (a.capacity != null) row(Icons.groups, '$registered / ${a.capacity} places taken'),
+            row(Icons.event_busy, tr('Free cancellation until {0}', [fmtDateTime(a.cancelDeadline!)])),
+          if (a.capacity != null) row(Icons.groups, tr('{0} / {1} places taken', [registered, a.capacity])),
         ],
         if (a.description != null && a.description!.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -324,10 +325,10 @@ class _AthleteRegistrationTile extends StatelessWidget {
     final String status;
     if (r == null) {
       status = !activity.registrationOpenNow
-          ? 'Registration not open'
+          ? tr('Registration not open')
           : activity.isEvent
-              ? 'No answer yet'
-              : 'Not registered';
+              ? tr('No answer yet')
+              : tr('Not registered');
     } else {
       status = [
         activity.statusLabel(r.status),
@@ -356,14 +357,14 @@ class _AthleteRegistrationTile extends StatelessWidget {
             ),
             if (active) ...[
               if (canChange)
-                TextButton(onPressed: onRegister, child: const Text('Edit')),
-              TextButton(onPressed: () => onCancel(r), child: const Text('Cancel')),
+                TextButton(onPressed: onRegister, child: Text(tr('Edit'))),
+              TextButton(onPressed: () => onCancel(r), child: Text(tr('Cancel#registration'))),
             ] else if (canChange)
               FilledButton(onPressed: onRegister, child: Text(!activity.isEvent
-                      ? 'Register'
+                      ? tr('Register')
                       : r == null
-                          ? 'Answer'
-                          : 'Change')),
+                          ? tr('Answer')
+                          : tr('Change'))),
           ],
         ),
       ),
@@ -400,7 +401,7 @@ class _ParticipantTile extends StatelessWidget {
                         size: 14, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: Text('Direttivo: $adminNote',
+                      child: Text(tr('Direttivo: {0}', [adminNote]),
                           style: TextStyle(color: Theme.of(context).colorScheme.primary)),
                     ),
                   ]),

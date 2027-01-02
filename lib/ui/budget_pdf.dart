@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../data/budget_models.dart';
 import '../data/pdf.dart';
 import '../data/travel_models.dart';
+import '../l10n/l10n.dart';
 import 'dates.dart';
 import 'departure_colors.dart';
 
@@ -14,8 +15,10 @@ Uint8List budgetPdf(Budget b, {required String title, required String clubName})
   String share(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
   double sum(double Function(BudgetLine) f) => b.lines.fold(0, (s, l) => s + f(l));
   final status = b.isFinal
-      ? 'Closed${b.finalizedAt == null ? '' : ' on ${fmtDate(b.finalizedAt!)}'}'
-      : 'Draft';
+      ? (b.finalizedAt == null
+          ? tr('Closed#budget')
+          : tr('Closed on {0}', [fmtDate(b.finalizedAt!)]))
+      : tr('Draft');
 
   // Same colours as on the budget page: one for each place people leave from,
   // none for people not travelling with the club.
@@ -48,49 +51,51 @@ Uint8List budgetPdf(Budget b, {required String title, required String clubName})
 
   _Column money(String heading, double Function(BudgetLine) f) => (heading, f, sum(f));
   final _Column name = (
-    'Name',
+    tr('Name'),
     (l) => l.name +
-        (l.cancelledLate ? ' (cancelled late)' : '') +
-        (l.isRegistered ? '' : ' (not registered)'),
-    'Total',
+        (l.cancelledLate ? tr(' (cancelled late)') : '') +
+        (l.isRegistered ? '' : tr(' (not registered)')),
+    tr('Total'),
   );
   double blocksDue(BudgetLine l) => b.blocks.fold(0, (s, k) => s + b.blockCost(k, l));
   double blocksOwed(BudgetLine l) => b.blocks.fold(0, (s, k) => s + l.owedIn(k));
 
   final people = blockTable(
-    'People',
-    'Total > 0: owes the club. Total < 0: the club owes them.'
-        '${b.juniorWaiver == 0 ? '' : ' Waiver from the club: € ${b.juniorWaiver.toStringAsFixed(2)}.'}'
-        '${b.blocks.isEmpty ? '' : ' Other: see the next table.'}',
+    tr('People'),
+    [
+      tr('Total > 0: owes the club. Total < 0: the club owes them.'),
+      if (b.juniorWaiver != 0) tr('Waiver from the club: € {0}.', [b.juniorWaiver.toStringAsFixed(2)]),
+      if (b.blocks.isNotEmpty) tr('Other: see the next table.'),
+    ].join(' '),
     [
       [name],
       [
-        if (b.hasClasses) ('Class', (l) => l.className ?? '–', ''),
-        for (final r in b.races) ('Class ${r.title}', (l) => l.raceClasses[r.id] ?? '–', ''),
-        if (b.races.isEmpty) money('Due: entry fee', (l) => l.fee),
-        for (final r in b.races) money('Due: entry fee ${r.title}', (l) => l.raceFee(r.id)),
-        money('Owed: waiver', (l) => l.waiver),
+        if (b.hasClasses) (tr('Class'), (l) => l.className ?? '–', ''),
+        for (final r in b.races) (tr('Class {0}', [r.title]), (l) => l.raceClasses[r.id] ?? '–', ''),
+        if (b.races.isEmpty) money(tr('Due: entry fee'), (l) => l.fee),
+        for (final r in b.races) money(tr('Due: entry fee {0}', [r.title]), (l) => l.raceFee(r.id)),
+        money(tr('Owed: waiver'), (l) => l.waiver),
       ],
       [
         if (b.hasDepartures)
-          ('Leaves from', (l) => l.isTravelling ? departures[l.leavesFrom] : '–', ''),
-        ('Travel 0–1', (l) => share(l.travelShare), share(b.travelShares)),
-        ('Car', (l) => l.drivesCar ? 'yes' : 'no', ''),
-        money('Due: travel', b.travelCost),
-        money('Owed: car', b.carRefund),
+          (tr('Leaves from'), (l) => l.isTravelling ? departures[l.leavesFrom] : '–', ''),
+        (tr('Travel 0–1'), (l) => share(l.travelShare), share(b.travelShares)),
+        (tr('Car'), (l) => l.drivesCar ? tr('yes') : tr('no'), ''),
+        money(tr('Due: travel'), b.travelCost),
+        money(tr('Owed: car'), b.carRefund),
       ],
       [
-        ('Accom. 0–1', (l) => share(l.accommodationShare), share(b.accommodationShares)),
-        money('Due: accom.', b.accommodationCost),
-        money('Owed: accom.', b.accommodationPaid),
+        (tr('Accom. 0–1'), (l) => share(l.accommodationShare), share(b.accommodationShares)),
+        money(tr('Due: accom.'), b.accommodationCost),
+        money(tr('Owed: accom.'), b.accommodationPaid),
       ],
       [
         if (b.blocks.isNotEmpty || b.hasOldOther) ...[
-          money('Due: other', (l) => l.otherDue + blocksDue(l)),
-          money('Owed: other', (l) => l.other + blocksOwed(l)),
+          money(tr('Due: other'), (l) => l.otherDue + blocksDue(l)),
+          money(tr('Owed: other'), (l) => l.other + blocksOwed(l)),
         ],
       ],
-      [money('Total', b.total)],
+      [money(tr('Total'), b.total)],
     ],
     rightFrom: 1 + (b.hasClasses ? 1 : 0) + b.races.length,
   );
@@ -99,15 +104,15 @@ Uint8List budgetPdf(Budget b, {required String title, required String clubName})
   final others = [
     for (var i = 0; i < b.blocks.length; i += 4)
       blockTable(
-        i == 0 ? 'Other costs' : 'Other costs (continued)',
+        i == 0 ? tr('Other costs') : tr('Other costs (continued)'),
         null,
         [
           [name],
           for (final k in b.blocks.skip(i).take(4))
             [
-              money('Owed: ${k.name}', (l) => l.owedIn(k)),
-              ('Weight 0–1', (l) => share(l.weightIn(k)), share(b.blockWeights(k))),
-              money('Due: ${k.name}', (l) => b.blockCost(k, l)),
+              money(tr('Owed: {0}', [k.name]), (l) => l.owedIn(k)),
+              (tr('Weight 0–1'), (l) => share(l.weightIn(k)), share(b.blockWeights(k))),
+              money(tr('Due: {0}', [k.name]), (l) => b.blockCost(k, l)),
             ],
         ],
         rightFrom: 1,
@@ -115,14 +120,14 @@ Uint8List budgetPdf(Budget b, {required String title, required String clubName})
   ];
 
   final club = PdfTable(
-    heading: 'Club',
-    note: 'Expenses ${b.expenses.toStringAsFixed(2)} = people '
-        '${(b.expenses - b.clubCost).toStringAsFixed(2)} + club ${b.clubCost.toStringAsFixed(2)}',
+    heading: tr('Club'),
+    note: tr('Expenses {0} = people '
+        '{1} + club {2}', [b.expenses.toStringAsFixed(2), (b.expenses - b.clubCost).toStringAsFixed(2), b.clubCost.toStringAsFixed(2)]),
     header: [
-      'Club', 'Paid: entry fees', 'Paid: accom.',
-      for (final k in b.blocks) 'Paid: ${k.name}',
-      if (b.hasOldOther) 'Paid: other',
-      'Paid in total', 'Back from the people', 'Waivers given', 'Cost for the club',
+      tr('Club'), tr('Paid: entry fees'), tr('Paid: accom.'),
+      for (final k in b.blocks) tr('Paid: {0}', [k.name]),
+      if (b.hasOldOther) tr('Paid: other'),
+      tr('Paid in total'), tr('Back from the people'), tr('Waivers given'), tr('Cost for the club'),
     ],
     rows: [
       [
@@ -137,8 +142,8 @@ Uint8List budgetPdf(Budget b, {required String title, required String clubName})
   );
 
   final cars = PdfTable(
-    heading: 'Cars',
-    header: ['Car of', if (b.hasDepartures) 'Leaves from', 'Km', '€ per km', 'Fuel', 'Highway', 'Other', 'Car total'],
+    heading: tr('Cars'),
+    header: [tr('Car of'), if (b.hasDepartures) tr('Leaves from'), tr('Km'), tr('€ per km'), tr('Fuel'), tr('Highway'), tr('Other'), tr('Car total')],
     rows: [
       for (final (l, c) in b.drivers)
         [
@@ -147,31 +152,31 @@ Uint8List budgetPdf(Budget b, {required String title, required String clubName})
           share(c.km), c.euroPerKm.toStringAsFixed(3), c.fuel, c.highway, c.other, c.cost,
         ],
     ],
-    footer: ['Total', if (b.hasDepartures) '', '', '', '', '', '', b.carsTotal],
+    footer: [tr('Total'), if (b.hasDepartures) '', '', '', '', '', '', b.carsTotal],
     rightFrom: b.hasDepartures ? 2 : 1,
     rowColors: colors(b.drivers.map((d) => d.$1)),
   );
 
   final accommodations = PdfTable(
-    heading: 'Accommodation',
-    header: ['Accommodation', 'Paid by', 'Total cost'],
+    heading: tr('Accommodation'),
+    header: [tr('Accommodation'), tr('Paid by'), tr('Total cost')],
     rows: [
       for (final a in b.accommodations)
         [
           a.name.isEmpty ? '–' : a.name,
           a.paidBy == null
-              ? 'Club'
+              ? tr('Club')
               : b.lines.where((l) => l.athleteId == a.paidBy).firstOrNull?.name ?? '?',
           a.total,
         ],
     ],
-    footer: ['Total', '', b.accommodationTotal],
+    footer: [tr('Total'), '', b.accommodationTotal],
     rightFrom: 2,
   );
 
   return buildPdf(
-    title: '$clubName – Budget: $title',
-    subtitle: '$status · made on ${fmtDateTime(DateTime.now())} · amounts in €',
+    title: tr('{0} – Budget: {1}', [clubName, title]),
+    subtitle: tr('{0} · made on {1} · amounts in €', [status, fmtDateTime(DateTime.now())]),
     landscape: true,
     tables: [
       people,

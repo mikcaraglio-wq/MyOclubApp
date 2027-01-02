@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/budget_models.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import 'athlete_form_screen.dart';
@@ -49,7 +50,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     try {
       await _repo.reportPayment(widget.clubId, result.$1, result.$2);
       if (mounted) {
-        showInfo(context, 'Thank you! The club will confirm your payment.');
+        showInfo(context, tr('Thank you! The club will confirm your payment.'));
         await _reload();
       }
     } catch (e) {
@@ -67,9 +68,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   Future<void> _changeSiCard(Athlete a) async {
     final value = await askText(context,
-        title: 'SI card of ${a.firstName}',
-        label: 'SI card number',
-        confirm: 'Save',
+        title: tr('SI card of {0}', [a.firstName]),
+        label: tr('SI card number'),
+        confirm: tr('Save'),
         initial: a.siCard ?? '',
         keyboardType: TextInputType.number);
     if (value == null || value == (a.siCard ?? '')) return;
@@ -121,9 +122,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (athletes.isEmpty)
-                const Text(
-                  'Your login is not connected to a profile yet. '
-                  'Ask your club admin for your personal link.',
+                Text(
+                  tr('Your login is not connected to a profile yet. '
+                  'Ask your club admin for your personal link.'),
                 )
               else
                 _BalanceCard(
@@ -148,10 +149,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       : null,
                 ),
               if (athletes.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Something else to correct? '
-                      'Ask your club admin.'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(tr('Something else to correct? '
+                      'Ask your club admin.')),
                 ),
             ],
           ),
@@ -181,17 +182,17 @@ class _BalanceCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ListTile(
             leading: const Icon(Icons.account_balance_wallet),
-            title: Text(count > 1 ? 'Family balance' : 'Balance'),
+            title: Text(count > 1 ? tr('Family balance') : tr('Balance')),
             subtitle: Text([
               owes
-                  ? 'To pay: ${formatEuro(total)}'
+                  ? tr('To pay: {0}', [formatEuro(total)])
                   : credit
-                      ? 'Credit: ${formatEuro(total)}'
-                      : 'All settled',
+                      ? tr('Credit: {0}', [formatEuro(total)])
+                      : tr('All settled'),
               if (pending.abs() > 0.005)
-                'Payments waiting for the club to confirm: ${formatEuro(pending)}',
+                tr('Payments waiting for the club to confirm: {0}', [formatEuro(pending)]),
               if (owes || credit)
-                'You can pay now, or leave it on your balance for the next activities.',
+                tr('You can pay now, or leave it on your balance for the next activities.'),
             ].join('\n')),
           ),
           if (owes)
@@ -199,7 +200,7 @@ class _BalanceCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: FilledButton.icon(
                 icon: const Icon(Icons.payments_outlined),
-                label: const Text("I've paid"),
+                label: Text(tr("I've paid")),
                 onPressed: onPaid,
               ),
             ),
@@ -247,13 +248,13 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     for (final e in _amounts.entries) {
       final v = _parse(e.value.text);
       if (v == null || v < 0) {
-        showInfo(context, 'Enter the amounts as numbers, e.g. 25.50');
+        showInfo(context, tr('Enter the amounts as numbers, e.g. 25.50'));
         return;
       }
       if (v > 0) out[e.key] = v;
     }
     if (out.isEmpty) {
-      showInfo(context, 'Enter how much you paid.');
+      showInfo(context, tr('Enter how much you paid.'));
       return;
     }
     Navigator.pop(context, (out, _note.text.trim().isEmpty ? null : _note.text.trim()));
@@ -262,12 +263,12 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("I've paid"),
+      title: Text(tr("I've paid")),
       content: SizedBox(
         width: 360,
         child: ListView(shrinkWrap: true, children: [
-          const Text('How much did you pay for each person? The club checks and '
-              'confirms it.'),
+          Text(tr('How much did you pay for each person? The club checks and '
+              'confirms it.')),
           for (final a in widget.athletes)
             TextField(
               controller: _amounts[a.id],
@@ -276,14 +277,14 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             ),
           TextField(
             controller: _note,
-            decoration: const InputDecoration(
-                labelText: 'Note', hintText: 'e.g. bank transfer on 12/03, Satispay'),
+            decoration: InputDecoration(
+                labelText: tr('Note'), hintText: tr('e.g. bank transfer on 12/03, Satispay')),
           ),
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _send, child: const Text('Send')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: _send, child: Text(tr('Send'))),
       ],
     );
   }
@@ -306,10 +307,10 @@ class _HistorySheet extends StatelessWidget {
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             final list = snap.data!;
             return ListView(padding: const EdgeInsets.all(16), children: [
-              Text('Balance of ${athlete.fullName}',
+              Text(tr('Balance of {0}', [athlete.fullName]),
                   style: Theme.of(context).textTheme.titleMedium),
               if (list.isEmpty)
-                const Padding(padding: EdgeInsets.only(top: 8), child: Text('Nothing yet.')),
+                Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('Nothing yet.'))),
               for (final e in list) _EntryTile(entry: e),
             ]);
           },
@@ -329,8 +330,8 @@ class _EntryTile extends StatelessWidget {
     final owes = e.amount > 0;
     final details = BudgetDetails.fromJson(e.details).describe(formatEuro);
     final status = switch (e.status) {
-      'pending' => ' · waiting for the club to confirm',
-      'rejected' => ' · not accepted by the club',
+      'pending' => tr(' · waiting for the club to confirm'),
+      'rejected' => tr(' · not accepted by the club'),
       _ => '',
     };
     return ListTile(
@@ -377,26 +378,26 @@ class _AthleteCard extends StatelessWidget {
     final a = athlete;
     final expiry = a.medicalCertExpiry;
     final details = <String>[
-      if (!a.participates) "Doesn't take part in activities",
-      if (a.birthYear != null) 'Born ${a.birthYear}',
+      if (!a.participates) tr("Doesn't take part in activities"),
+      if (a.birthYear != null) tr('Born {0}', [a.birthYear]),
       if (a.category != null && a.category!.isNotEmpty) a.category!,
       if (a.siCard != null && a.siCard!.isNotEmpty) 'SI ${a.siCard}',
       if (a.membership != null) membershipLabels[a.membership] ?? a.membership!,
       if (a.federationNumber != null) 'FISO ${a.federationNumber}',
       if (a.address != null && a.address!.isNotEmpty) a.address!,
-      if (a.phone != null && a.phone!.isNotEmpty) 'Tel. ${a.phone}',
+      if (a.phone != null && a.phone!.isNotEmpty) tr('Tel. {0}', [a.phone]),
       if (a.email != null && a.email!.isNotEmpty) a.email!,
       if (expiry != null)
-        'Medical certificate until '
-            '${expiry.day}/${expiry.month}/${expiry.year}',
+        tr('Medical certificate until {0}',
+            ['${expiry.day}/${expiry.month}/${expiry.year}']),
     ];
     final balance = a.balance > 0.005
-        ? 'To pay ${formatEuro(a.balance)}'
+        ? tr('To pay {0}', [formatEuro(a.balance)])
         : a.balance < -0.005
-            ? 'Credit ${formatEuro(a.balance)}'
-            : 'Settled';
+            ? tr('Credit {0}', [formatEuro(a.balance)])
+            : tr('Settled');
     final pending =
-        a.pending.abs() > 0.005 ? ' · pending ${formatEuro(a.pending)}' : '';
+        a.pending.abs() > 0.005 ? tr(' · pending {0}', [formatEuro(a.pending)]) : '';
 
     return Card(
       child: ListTile(
@@ -415,14 +416,14 @@ class _AthleteCard extends StatelessWidget {
                 onSelected: (action) => action(),
                 itemBuilder: (_) => [
                   if (onEdit != null)
-                    PopupMenuItem(value: onEdit, child: const Text('Edit profile')),
+                    PopupMenuItem(value: onEdit, child: Text(tr('Edit profile'))),
                   if (onSiCard != null)
                     PopupMenuItem(
-                        value: onSiCard, child: const Text('Change SI card')),
+                        value: onSiCard, child: Text(tr('Change SI card'))),
                   if (onChildLogin != null)
                     PopupMenuItem(
                         value: onChildLogin,
-                        child: Text('Give ${a.firstName} a login')),
+                        child: Text(tr('Give {0} a login', [a.firstName]))),
                 ],
               ),
       ),

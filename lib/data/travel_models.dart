@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// Whether the registration of a new activity of [type] asks about travel.
 /// Trips ask about both (see Trip).
 bool asksTravelByDefault(String type) => type == 'competition' || type == 'camp';
@@ -8,7 +10,8 @@ bool asksAccommodationByDefault(String type) => type == 'camp';
 
 /// Where people leave from (code in the database → label), in the order used
 /// by the budget.
-const departures = {'cuneo': 'Cuneo/Borgo', 'torino': 'Torino', 'other': 'Other'};
+Map<String, String> get departures =>
+    {'cuneo': tr('Cuneo/Borgo'), 'torino': tr('Torino'), 'other': tr('Other')};
 
 /// Whether an activity of [type] has a place to leave from. Trips always do.
 bool hasDeparture(String type) => type != 'training' && type != 'event';
@@ -69,19 +72,19 @@ class TravelAnswers {
       };
 
   String get carText =>
-      carSeats == null ? 'Puts their car' : 'Puts their car (${_places(carSeats!)})';
+      carSeats == null ? tr('Puts their car') : tr('Puts their car ({0})', [_places(carSeats!)]);
 
   /// Readable text; empty when nothing was asked.
   String describe() => [
-        if (withClub != null) withClub! ? 'Travels with the club' : 'Own travel',
-        if (departure != null) 'Leaves from: ${departures[departure]}',
+        if (withClub != null) withClub! ? tr('Travels with the club') : tr('Own travel'),
+        if (departure != null) tr('Leaves from: {0}', [departures[departure]]),
         if (drivesCar) carText,
         if (accommodation != null)
-          accommodation! ? 'Club accommodation' : 'Own accommodation',
+          accommodation! ? tr('Club accommodation') : tr('Own accommodation'),
       ].join(' · ');
 }
 
-String _places(int n) => n == 1 ? '1 place' : '$n places';
+String _places(int n) => n == 1 ? tr('1 place') : tr('{0} places', [n]);
 
 /// Totals for the organisation, e.g. "12 travel with the club · 3 cars, 13
 /// places · 10 in club accommodation". Empty when nobody was asked.
@@ -90,12 +93,14 @@ String travelTotals(Iterable<TravelAnswers> answers) {
   final places = cars.fold(0, (s, a) => s + (a.carSeats ?? 0));
   return [
     if (answers.any((a) => a.withClub != null))
-      '${answers.where((a) => a.withClub == true).length} travel with the club',
+      tr('{0} travel with the club', [answers.where((a) => a.withClub == true).length]),
     if (cars.isNotEmpty)
-      '${cars.length} ${cars.length == 1 ? 'car' : 'cars'}'
-          '${places == 0 ? '' : ', ${_places(places)}'}',
+      [
+        cars.length == 1 ? tr('1 car') : tr('{0} cars', [cars.length]),
+        if (places > 0) _places(places),
+      ].join(', '),
     if (answers.any((a) => a.accommodation != null))
-      '${answers.where((a) => a.accommodation == true).length} in club accommodation',
+      tr('{0} in club accommodation', [answers.where((a) => a.accommodation == true).length]),
   ].join(' · ');
 }
 

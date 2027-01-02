@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import 'helpers.dart';
 
 /// Admin: choose the family to move [person] into, or create a new one.
@@ -29,10 +30,10 @@ class _FamilyPickerState extends State<_FamilyPicker> {
   /// Asks for a name (the person's surname by default) and creates the family.
   Future<void> _newFamily() async {
     final name = await askText(context,
-        title: 'New family',
-        label: 'Family name',
+        title: tr('New family'),
+        label: tr('Family name'),
         initial: widget.person.lastName,
-        confirm: 'Create');
+        confirm: tr('Create'));
     if (name == null || name.isEmpty || !mounted) return;
     try {
       final family = await Repo.instance.createFamily(widget.clubId, name);
@@ -45,22 +46,22 @@ class _FamilyPickerState extends State<_FamilyPicker> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Move ${widget.person.fullName} to'),
+      title: Text(tr('Move {0} to', [widget.person.fullName])),
       content: SizedBox(
         width: 400,
         height: 480,
         child: Column(children: [
           TextField(
             autofocus: true,
-            decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Family, or the name of someone in it'),
+            decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: tr('Family, or the name of someone in it')),
             onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.group_add),
-            title: const Text('A new family'),
+            title: Text(tr('A new family')),
             onTap: _newFamily,
           ),
           const Divider(height: 1),
@@ -82,14 +83,14 @@ class _FamilyPickerState extends State<_FamilyPicker> {
                             .toLowerCase()
                             .contains(_query))
                     .toList();
-                if (list.isEmpty) return const Text('No family found.');
+                if (list.isEmpty) return Text(tr('No family found.'));
                 return ListView(children: [
                   for (final f in list)
                     ListTile(
                       dense: true,
                       title: Text(f.name),
                       subtitle: Text(f.people.isEmpty
-                          ? 'Nobody yet'
+                          ? tr('Nobody yet')
                           : f.people.map((p) => p.firstName).join(', ')),
                       onTap: () => Navigator.pop(context, f.id),
                     ),
@@ -101,7 +102,7 @@ class _FamilyPickerState extends State<_FamilyPicker> {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/models.dart';
 import '../data/reports.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/person_picker.dart';
@@ -12,19 +13,27 @@ import 'athlete_form_screen.dart';
 import 'family_detail_screen.dart';
 
 /// Admin tab: payments to approve, families (all profiles in the club),
-/// member roles, reports and renaming the club.
+/// member roles, reports, name and language of the club.
 class ManageScreen extends StatefulWidget {
   final String clubId;
   final String clubName;
 
+  /// Language of the club: a key of [languages].
+  final String language;
+
   /// Called with the new name after the club was renamed.
   final ValueChanged<String> onRenamed;
+
+  /// Called with the new code after the club changed its language.
+  final ValueChanged<String> onLanguageChanged;
 
   const ManageScreen(
       {super.key,
       required this.clubId,
       required this.clubName,
-      required this.onRenamed});
+      required this.language,
+      required this.onRenamed,
+      required this.onLanguageChanged});
 
   @override
   State<ManageScreen> createState() => _ManageScreenState();
@@ -55,7 +64,7 @@ class _ManageScreenState extends State<ManageScreen> {
 
   Future<void> _newFamily() async {
     final name = await askText(context,
-        title: 'New family', label: 'Family name', confirm: 'Create');
+        title: tr('New family'), label: tr('Family name'), confirm: tr('Create'));
     if (name == null || name.isEmpty) return;
     try {
       final family = await _repo.createFamily(widget.clubId, name);
@@ -68,7 +77,7 @@ class _ManageScreenState extends State<ManageScreen> {
   /// Admin: any person's full profile, found by name, whatever their family
   /// and whether or not their login is connected.
   Future<void> _findPerson() async {
-    final person = await pickClubPerson(context, widget.clubId, title: 'Find a person');
+    final person = await pickClubPerson(context, widget.clubId, title: tr('Find a person'));
     if (person == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<bool>(
       builder: (_) => AthleteFormScreen(
@@ -97,14 +106,14 @@ class _ManageScreenState extends State<ManageScreen> {
     final person = await pickClubPerson(context, widget.clubId);
     if (person == null || !mounted) return;
     final text = await askText(context,
-        title: 'Payment from ${person.fullName}',
-        label: 'Amount received (€)',
-        confirm: 'Record',
+        title: tr('Payment from {0}', [person.fullName]),
+        label: tr('Amount received (€)'),
+        confirm: tr('Record'),
         keyboardType: const TextInputType.numberWithOptions(decimal: true));
     final amount = double.tryParse((text ?? '').replaceAll(',', '.'));
     if (amount == null || amount <= 0 || !mounted) return;
     try {
-      await _repo.recordPayment(widget.clubId, person.id, amount, 'Payment received');
+      await _repo.recordPayment(widget.clubId, person.id, amount, tr('Payment received'));
       if (mounted) await _reload();
     } catch (err) {
       if (mounted) showError(context, err);
@@ -125,15 +134,15 @@ class _ManageScreenState extends State<ManageScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(newRole == 'admin'
-            ? 'Make ${m.displayName} an admin?'
-            : 'Remove admin rights from ${m.displayName}?'),
+            ? tr('Make {0} an admin?', [m.displayName])
+            : tr('Remove admin rights from {0}?', [m.displayName])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirm')),
+              child: Text(tr('Confirm'))),
         ],
       ),
     );
@@ -148,10 +157,10 @@ class _ManageScreenState extends State<ManageScreen> {
 
   Future<void> _removeMember(ClubMember m) async {
     final ok = await confirmDelete(context,
-        title: 'Remove ${m.displayName} from the club?',
-        message: 'This login leaves the club and loses access to its profiles. '
+        title: tr('Remove {0} from the club?', [m.displayName]),
+        message: tr('This login leaves the club and loses access to its profiles. '
             'The profiles and their registrations stay: you can send a new '
-            'login link later.');
+            'login link later.'));
     if (!ok) return;
     try {
       await _repo.removeClubMember(widget.clubId, m.accountId);
@@ -163,16 +172,46 @@ class _ManageScreenState extends State<ManageScreen> {
 
   Future<void> _renameClub() async {
     final name = await askText(context,
-        title: 'Rename the club',
-        label: 'Club name',
+        title: tr('Rename the club'),
+        label: tr('Club name'),
         initial: widget.clubName,
-        confirm: 'Save');
+        confirm: tr('Save'));
     if (name == null || name.isEmpty || name == widget.clubName || !mounted) {
       return;
     }
     try {
       await _repo.renameClub(widget.clubId, name);
       widget.onRenamed(name);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  Future<void> _changeLanguage() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(tr('Language of the club')),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(tr('Everyone in the club sees the app and gets its '
+                'messages in this language')),
+          ),
+          for (final l in languages.entries)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              title: Text(l.value),
+              trailing: l.key == widget.language ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(ctx, l.key),
+            ),
+        ],
+      ),
+    );
+    if (code == null || code == widget.language || !mounted) return;
+    try {
+      await _repo.setClubLanguage(widget.clubId, code);
+      widget.onLanguageChanged(code);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -196,22 +235,26 @@ class _ManageScreenState extends State<ManageScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Row(
+              // The buttons go under the title when they don't fit next to it.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                      child: Text('Payments to approve (${pending.length})',
-                          style: text.titleMedium)),
+                  Text(tr('Payments to approve ({0})', [pending.length]),
+                      style: text.titleMedium),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.euro),
-                    label: const Text('Record a payment'),
+                    label: Text(tr('Record a payment')),
                     onPressed: _recordPayment,
                   ),
                 ],
               ),
               if (pending.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Nothing to approve.'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(tr('Nothing to approve.')),
                 ),
               for (final e in pending)
                 ListTile(
@@ -227,12 +270,12 @@ class _ManageScreenState extends State<ManageScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        tooltip: 'Reject',
+                        tooltip: tr('Reject'),
                         icon: const Icon(Icons.close),
                         onPressed: () => _decide(e, false),
                       ),
                       IconButton(
-                        tooltip: 'Approve',
+                        tooltip: tr('Approve'),
                         icon: const Icon(Icons.check),
                         onPressed: () => _decide(e, true),
                       ),
@@ -240,29 +283,32 @@ class _ManageScreenState extends State<ManageScreen> {
                   ),
                 ),
               const Divider(height: 32),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                      child: Text('Families (${families.length})',
-                          style: text.titleMedium)),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.person_search),
-                    label: const Text('Find a person'),
-                    onPressed: _findPerson,
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.group_add),
-                    label: const Text('New family'),
-                    onPressed: _newFamily,
-                  ),
+                  Text(tr('Families ({0})', [families.length]), style: text.titleMedium),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.person_search),
+                      label: Text(tr('Find a person')),
+                      onPressed: _findPerson,
+                    ),
+                    FilledButton.icon(
+                      icon: const Icon(Icons.group_add),
+                      label: Text(tr('New family')),
+                      onPressed: _newFamily,
+                    ),
+                  ]),
                 ],
               ),
               if (families.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Create a family, add its parents and children, '
-                      'then send each person their login link.'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(tr('Create a family, add its parents and children, '
+                      'then send each person their login link.')),
                 ),
               for (final f in families)
                 ListTile(
@@ -270,13 +316,13 @@ class _ManageScreenState extends State<ManageScreen> {
                   leading: const Icon(Icons.family_restroom),
                   title: Text(f.name),
                   subtitle: Text(f.people.isEmpty
-                      ? 'Nobody added yet'
+                      ? tr('Nobody added yet')
                       : f.people.map((p) => p.firstName).join(', ')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openFamily(f),
                 ),
               const Divider(height: 32),
-              Text('Connected logins (${members.length})', style: text.titleMedium),
+              Text(tr('Connected logins ({0})', [members.length]), style: text.titleMedium),
               for (final m in members)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -286,7 +332,7 @@ class _ManageScreenState extends State<ManageScreen> {
                   title: Text(m.displayName),
                   subtitle: Text(m.email ?? ''),
                   trailing: m.accountId == me
-                      ? const Text('You')
+                      ? Text(tr('You'))
                       : PopupMenuButton<String>(
                           onSelected: (v) =>
                               v == 'role' ? _toggleRole(m) : _removeMember(m),
@@ -294,22 +340,22 @@ class _ManageScreenState extends State<ManageScreen> {
                             PopupMenuItem(
                                 value: 'role',
                                 child: Text(m.role == 'admin'
-                                    ? 'Remove admin rights'
-                                    : 'Make admin')),
-                            const PopupMenuItem(
-                                value: 'remove', child: Text('Remove from the club')),
+                                    ? tr('Remove admin rights')
+                                    : tr('Make admin'))),
+                            PopupMenuItem(
+                                value: 'remove', child: Text(tr('Remove from the club'))),
                           ],
                         ),
                 ),
               const Divider(height: 32),
-              Text('Reports', style: text.titleMedium),
+              Text(tr('Reports'), style: text.titleMedium),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.account_balance_wallet),
-                title: const Text('Balances'),
-                subtitle: const Text('Everyone\'s balance, family by family'),
+                title: Text(tr('Balances')),
+                subtitle: Text(tr('Everyone\'s balance, family by family')),
                 trailing: ReportMenuButton(
-                  tooltip: 'Export the balances',
+                  tooltip: tr('Export the balances'),
                   makeReport: () async => balancesReport(
                     widget.clubName,
                     await _repo.families(widget.clubId),
@@ -321,10 +367,10 @@ class _ManageScreenState extends State<ManageScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.receipt_long),
-                title: const Text('Balance entries'),
-                subtitle: const Text('Every fee, payment and expense, for Excel'),
+                title: Text(tr('Balance entries')),
+                subtitle: Text(tr('Every fee, payment and expense, for Excel')),
                 trailing: ReportMenuButton(
-                  tooltip: 'Export the balance entries',
+                  tooltip: tr('Export the balance entries'),
                   csvOnly: true,
                   makeReport: () async {
                     final (entries, titles) = await _repo.clubLedger(widget.clubId);
@@ -334,13 +380,20 @@ class _ManageScreenState extends State<ManageScreen> {
                 ),
               ),
               const Divider(height: 32),
-              Text('Club', style: text.titleMedium),
+              Text(tr('Club'), style: text.titleMedium),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.edit),
                 title: Text(widget.clubName),
-                subtitle: const Text('Rename the club'),
+                subtitle: Text(tr('Rename the club')),
                 onTap: _renameClub,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.language),
+                title: Text(languages[widget.language] ?? widget.language),
+                subtitle: Text(tr('Language of the club')),
+                onTap: _changeLanguage,
               ),
             ],
           ),

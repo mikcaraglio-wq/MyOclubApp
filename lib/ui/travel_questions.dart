@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../data/travel_models.dart';
+import '../l10n/l10n.dart';
 
 /// Shown when the form is sent without the number of places in the car.
-const carSeatsMissing = 'Say how many places there are in your car.';
+String get carSeatsMissing =>
+    tr('Say how many places there are in your car.');
 
 /// The travel and accommodation questions of a registration form (trips and
 /// single activities).
@@ -20,9 +22,9 @@ class TravelQuestions extends StatelessWidget {
           Text(label),
           const SizedBox(height: 4),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Yes')),
-              ButtonSegment(value: false, label: Text('No')),
+            segments: [
+              ButtonSegment(value: true, label: Text(tr('Yes'))),
+              ButtonSegment(value: false, label: Text(tr('No'))),
             ],
             selected: {value},
             onSelectionChanged: (s) {
@@ -38,13 +40,13 @@ class TravelQuestions extends StatelessWidget {
     final f = form;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (f.asksTravel)
-        _yesNo('Travelling with the club?', f.travels, (v) => f.travels = v),
+        _yesNo(tr('Travelling with the club?'), f.travels, (v) => f.travels = v),
       if (f.asksDeparture)
         DropdownButtonFormField<String>(
           initialValue: f.departure,
-          decoration: const InputDecoration(
-              labelText: 'Where do you leave from?',
-              helperText: 'Proposed from the address in the profile'),
+          decoration: InputDecoration(
+              labelText: tr('Where do you leave from?'),
+              helperText: tr('Proposed from the address in the profile')),
           items: [
             for (final d in departures.entries)
               DropdownMenuItem(value: d.key, child: Text(d.value)),
@@ -54,12 +56,12 @@ class TravelQuestions extends StatelessWidget {
             onChanged();
           },
         ),
-      if (f.asksCar) _yesNo('Can you put your car?', f.drives, (v) => f.drives = v),
+      if (f.asksCar) _yesNo(tr('Can you put your car?'), f.drives, (v) => f.drives = v),
       if (f.asksCarSeats)
         DropdownButtonFormField<int>(
           initialValue: f.carSeats,
-          decoration: const InputDecoration(
-              labelText: 'How many places on your car (including you)? *'),
+          decoration: InputDecoration(
+              labelText: tr('How many places on your car (including you)? *')),
           items: [
             for (var n = 1; n <= 9; n++) DropdownMenuItem(value: n, child: Text('$n')),
           ],
@@ -69,7 +71,7 @@ class TravelQuestions extends StatelessWidget {
           },
         ),
       if (f.asksAccommodation)
-        _yesNo('Accommodation with the club?', f.accommodation,
+        _yesNo(tr('Accommodation with the club?'), f.accommodation,
             (v) => f.accommodation = v),
     ]);
   }
@@ -94,16 +96,16 @@ class TravelQuestionSwitches extends StatelessWidget {
     return Column(children: [
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Add questions about travel?'),
-        subtitle: const Text('Travelling with the club and where from (not in trainings '
-            'and events); for parents also their car and its places'),
+        title: Text(tr('Add questions about travel?')),
+        subtitle: Text(tr('Travelling with the club and where from (not in trainings '
+            'and events); for parents also their car and its places')),
         value: travel,
         onChanged: onTravel,
       ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Add questions about accommodation?'),
-        subtitle: const Text('Accommodation with the club'),
+        title: Text(tr('Add questions about accommodation?')),
+        subtitle: Text(tr('Accommodation with the club')),
         value: accommodation,
         onChanged: onAccommodation,
       ),

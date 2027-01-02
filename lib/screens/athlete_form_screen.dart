@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/helpers.dart';
 
 /// Admin only: add a person to a family (when [athlete] is null) or edit one.
@@ -148,9 +149,9 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   Future<void> _delete() async {
     final a = widget.athlete!;
     final ok = await confirmDelete(context,
-        title: 'Delete ${a.fullName}?',
-        message: 'The profile and all their registrations are deleted. A connected '
-            'login loses access. This cannot be undone.');
+        title: tr('Delete {0}?', [a.fullName]),
+        message: tr('The profile and all their registrations are deleted. A connected '
+            'login loses access. This cannot be undone.'));
     if (!ok) return;
     setState(() => _busy = true);
     try {
@@ -167,23 +168,23 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
   Widget build(BuildContext context) {
     final expiry = _medicalExpiry;
     final expiryText = expiry == null
-        ? 'Not set'
+        ? tr('Not set')
         : '${expiry.day.toString().padLeft(2, '0')}/'
             '${expiry.month.toString().padLeft(2, '0')}/${expiry.year}';
     final expired = expiry != null && expiry.isBefore(DateTime.now());
 
     String? requiredField(String? v) =>
-        (v == null || v.trim().isEmpty) ? 'Required' : null;
+        (v == null || v.trim().isEmpty) ? tr('Required') : null;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew
-            ? (widget.role == 'parent' ? 'Add parent' : 'Add child')
+            ? (widget.role == 'parent' ? tr('Add parent') : tr('Add child'))
             : widget.athlete!.fullName),
         actions: [
           if (!_isNew)
             IconButton(
-              tooltip: 'Delete person',
+              tooltip: tr('Delete person'),
               icon: const Icon(Icons.delete_outline),
               onPressed: _busy ? null : _delete,
             ),
@@ -195,9 +196,9 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'parent', label: Text('Parent / adult')),
-                ButtonSegment(value: 'child', label: Text('Child')),
+              segments: [
+                ButtonSegment(value: 'parent', label: Text(tr('Parent / adult'))),
+                ButtonSegment(value: 'child', label: Text(tr('Child'))),
               ],
               selected: {_role},
               onSelectionChanged: (s) => setState(() => _role = s.first),
@@ -211,7 +212,7 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
                 return DropdownButtonFormField<String>(
                   initialValue: _familyId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Family'),
+                  decoration: InputDecoration(labelText: tr('Family')),
                   items: [
                     for (final f in snap.data!)
                       DropdownMenuItem(
@@ -231,15 +232,15 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Takes part in activities'),
+              title: Text(tr('Takes part in activities')),
               value: _participates,
               onChanged: (v) => setState(() => _participates = v),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Right for club waiver at competitions'),
-              subtitle: const Text('Only admins see this. Yes for juniors (M/W20 or '
-                  'younger) unless you change it'),
+              title: Text(tr('Right for club waiver at competitions')),
+              subtitle: Text(tr('Only admins see this. Yes for juniors (M/W20 or '
+                  'younger) unless you change it')),
               value: _waiver ?? _isJunior,
               onChanged: !_waiverLoaded
                   ? null
@@ -251,92 +252,92 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
             DropdownButtonFormField<String>(
               initialValue: _membership,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Membership'),
+              decoration: InputDecoration(labelText: tr('Membership')),
               items: [
                 for (final m in membershipLabels.entries)
                   DropdownMenuItem(value: m.key, child: Text(m.value)),
               ],
               onChanged: (v) => setState(() => _membership = v),
-              validator: (v) => v == null ? 'Required' : null,
+              validator: (v) => v == null ? tr('Required') : null,
             ),
             TextFormField(
               controller: _first,
-              decoration: const InputDecoration(labelText: 'First name'),
+              decoration: InputDecoration(labelText: tr('First name')),
               textCapitalization: TextCapitalization.words,
               validator: requiredField,
             ),
             TextFormField(
               controller: _last,
-              decoration: const InputDecoration(labelText: 'Surname'),
+              decoration: InputDecoration(labelText: tr('Surname')),
               textCapitalization: TextCapitalization.words,
               validator: requiredField,
             ),
             DropdownButtonFormField<String>(
               initialValue: _sex,
-              decoration: const InputDecoration(
-                  labelText: 'Sex', helperText: 'Decides the race categories'),
+              decoration: InputDecoration(
+                  labelText: tr('Sex'), helperText: tr('Decides the race categories')),
               items: const [
                 DropdownMenuItem(value: 'M', child: Text('M')),
                 DropdownMenuItem(value: 'W', child: Text('W')),
               ],
               onChanged: (v) => setState(() => _sex = v),
-              validator: (v) => v == null && _participates ? 'Required' : null,
+              validator: (v) => v == null && _participates ? tr('Required') : null,
             ),
             TextFormField(
               controller: _birthYear,
-              decoration: const InputDecoration(labelText: 'Birth year'),
+              decoration: InputDecoration(labelText: tr('Birth year')),
               keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}), // may change the club waiver
               validator: (v) {
                 final t = (v ?? '').trim();
                 if (t.isEmpty && !_participates) return null;
                 final y = int.tryParse(t);
-                if (y == null) return 'Required';
-                if (y < 1900 || y > DateTime.now().year) return 'Check the year';
+                if (y == null) return tr('Required');
+                if (y < 1900 || y > DateTime.now().year) return tr('Check the year');
                 return null;
               },
             ),
             TextFormField(
               controller: _federation,
               decoration:
-                  const InputDecoration(labelText: 'Federation number (FISO)'),
+                  InputDecoration(labelText: tr('Federation number (FISO)')),
             ),
             TextFormField(
               controller: _address,
-              decoration: const InputDecoration(labelText: 'Address'),
+              decoration: InputDecoration(labelText: tr('Address')),
               textCapitalization: TextCapitalization.words,
             ),
             TextFormField(
               controller: _phone,
-              decoration: const InputDecoration(labelText: 'Phone'),
+              decoration: InputDecoration(labelText: tr('Phone')),
               keyboardType: TextInputType.phone,
             ),
             TextFormField(
               controller: _email,
-              decoration: const InputDecoration(
-                  labelText: 'Email',
-                  helperText: 'For the club to write to; not the login email'),
+              decoration: InputDecoration(
+                  labelText: tr('Email'),
+                  helperText: tr('For the club to write to; not the login email')),
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 final t = (v ?? '').trim();
                 if (t.isEmpty || RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
                   return null;
                 }
-                return 'Check the email';
+                return tr('Check the email');
               },
             ),
             TextFormField(
               controller: _siCard,
-              decoration: const InputDecoration(labelText: 'SI card number'),
+              decoration: InputDecoration(labelText: tr('SI card number')),
               keyboardType: TextInputType.number,
             ),
             TextFormField(
               controller: _category,
-              decoration: const InputDecoration(
-                  labelText: 'Usual category',
-                  hintText: 'e.g. M14, W21',
+              decoration: InputDecoration(
+                  labelText: tr('Usual category'),
+                  hintText: tr('e.g. {0}', ['M14, W21']),
                   helperText:
-                      'Only used for activities without a category list'),
+                      tr('Only used for activities without a category list')),
               textCapitalization: TextCapitalization.characters,
             ),
             const SizedBox(height: 8),
@@ -344,15 +345,15 @@ class _AthleteFormScreenState extends State<AthleteFormScreen> {
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.medical_services,
                   color: expired ? Theme.of(context).colorScheme.error : null),
-              title: const Text('Medical certificate expiry'),
-              subtitle: Text(expired ? '$expiryText (expired)' : expiryText),
+              title: Text(tr('Medical certificate expiry')),
+              subtitle: Text(expired ? tr('{0} (expired)', [expiryText]) : expiryText),
               trailing: const Icon(Icons.edit_calendar),
               onTap: _pickExpiry,
             ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _save,
-              child: const Text('Save'),
+              child: Text(tr('Save')),
             ),
           ],
         ),

@@ -31,7 +31,7 @@ browser reload button.
 - Every table carries `club_id` directly or through its parent.
 
 ## Data model (short)
-accounts · platform_admins · clubs · club_members(role admin/member) ·
+accounts · platform_admins · clubs(language en/it/de) · club_members(role admin/member) ·
 athletes · athlete_admin(admins only; club_waiver, no row = default: juniors) ·
 athlete_access(relation self/guardian/partner = other
 parent, like guardian but no login link; can_edit) · invites ·
@@ -81,7 +81,15 @@ sum of `approved` entries. Members may only insert `pending` entries of kind
 - Only three messages, chosen by the owner: registration opens, closes tomorrow,
   budget closed.
 
+## Languages
+- English, Italian, German; one per club (`clubs.language`). Every text shown to
+  people goes through `tr('English text', [values])` (`lib/l10n/l10n.dart`) and
+  needs an entry in `it.dart` and `de.dart`, also new `raise exception` messages
+  in SQL: `test/l10n_test.dart` checks it. No `const` around `tr`.
+- Notification texts in SQL use `club_text(club, en, it, de)`.
+
 ## Code layout
+- `lib/l10n/` – `tr()` and the translations
 - `lib/data/` – models and all database calls (`repository.dart`,
   `activity_repository.dart`, …)
 - `lib/screens/` – one file per screen

@@ -10,6 +10,10 @@ dependencies:
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
+  # Date and time pickers in Italian and German.
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.3.0
   supabase_flutter: ^2.8.0
   web: ^1.1.0
 

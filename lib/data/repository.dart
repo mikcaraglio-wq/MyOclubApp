@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../l10n/l10n.dart';
 import 'activity_models.dart' show newUuid;
 import 'models.dart';
 
@@ -32,8 +33,8 @@ class Repo {
     try {
       final admin = await _db.rpc('is_club_admin', params: {'p_club': clubId});
       if (admin != false) {
-        throw Exception('The member view needs the database update '
-            '0017_member_view.sql.');
+        throw Exception(tr('The member view needs the database update '
+            '0017_member_view.sql.'));
       }
     } catch (_) {
       stopMemberView();
@@ -48,21 +49,34 @@ class Repo {
   Future<List<Membership>> myClubs() async {
     final rows = await _db
         .from('club_members')
-        .select('role, clubs(id, name)')
+        .select('role, clubs(id, name, language)')
         .eq('account_id', _uid);
     final list = rows.map(Membership.fromRow).toList();
     list.sort((a, b) => a.clubName.compareTo(b.clubName));
     return list;
   }
 
-  Future<void> createClub(String name, String slug) =>
-      _db.rpc('create_club', params: {'p_name': name, 'p_slug': slug});
+  Future<void> createClub(String name, String slug, String language) =>
+      _db.rpc('create_club', params: {
+        'p_name': name,
+        'p_slug': slug,
+        'p_language': language,
+      });
 
   /// Renames the club. Only admins may (RLS policy clubs_update). Asking the
   /// row back makes a refused update fail loudly instead of doing nothing.
   Future<void> renameClub(String clubId, String name) => _db
       .from('clubs')
       .update({'name': name})
+      .eq('id', clubId)
+      .select('id')
+      .single();
+
+  /// Changes the language of the club (a key of `languages`). Same permission
+  /// and same check as [renameClub].
+  Future<void> setClubLanguage(String clubId, String language) => _db
+      .from('clubs')
+      .update({'language': language})
       .eq('id', clubId)
       .select('id')
       .single();

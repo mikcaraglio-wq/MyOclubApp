@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/models.dart';
+import '../l10n/l10n.dart';
 import '../ui/helpers.dart';
 import 'reset_password_screen.dart';
 
@@ -37,8 +38,8 @@ class _SignInScreenState extends State<SignInScreen> {
         );
         if (res.session == null && mounted) {
           showInfo(context,
-              'Account created. Check your email to confirm it, then sign in '
-              'here to finish.');
+              tr('Account created. Check your email to confirm it, then sign in '
+              'here to finish.'));
           setState(() => _signUp = false);
         }
       } else {
@@ -84,8 +85,8 @@ class _SignInScreenState extends State<SignInScreen> {
                   const SizedBox(height: 24),
                   if (invite != null) ...[
                     Text(
-                      "You're invited to ${invite.clubName} "
-                      'as ${invite.fullName}',
+                      tr("You're invited to {0} "
+                      'as {1}', [invite.clubName, invite.fullName]),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
@@ -95,25 +96,25 @@ class _SignInScreenState extends State<SignInScreen> {
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: InputDecoration(labelText: tr('Email')),
                     validator: (v) => (v == null || !v.contains('@'))
-                        ? 'Enter a valid email'
+                        ? tr('Enter a valid email')
                         : null,
                   ),
                   TextFormField(
                     controller: _password,
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    decoration: InputDecoration(labelText: tr('Password')),
                     validator: (v) => (v == null || v.length < 8)
-                        ? 'At least 8 characters'
+                        ? tr('At least 8 characters')
                         : null,
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
                     onPressed: _busy ? null : _submit,
-                    child: Text(_signUp ? 'Create account' : 'Sign in'),
+                    child: Text(_signUp ? tr('Create account') : tr('Sign in')),
                   ),
                   if (invite != null)
                     TextButton(
@@ -121,13 +122,13 @@ class _SignInScreenState extends State<SignInScreen> {
                           ? null
                           : () => setState(() => _signUp = !_signUp),
                       child: Text(_signUp
-                          ? 'I already have an account'
-                          : 'New here? Create an account'),
+                          ? tr('I already have an account')
+                          : tr('New here? Create an account')),
                     ),
                   if (!_signUp)
                     TextButton(
                       onPressed: _busy ? null : _resetPassword,
-                      child: const Text('Forgot password?'),
+                      child: Text(tr('Forgot password?')),
                     ),
                 ],
               ),

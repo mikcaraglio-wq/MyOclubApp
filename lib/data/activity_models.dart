@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../l10n/l10n.dart';
 import 'models.dart';
 import 'travel_models.dart';
 
@@ -19,34 +20,34 @@ String newUuid() {
       '${h.substring(16, 20)}-${h.substring(20)}';
 }
 
-const activityTypes = {
-  'competition': 'Competition',
-  'training': 'Training',
-  'camp': 'Camp',
-  'event': 'Event',
-  'other': 'Other',
+Map<String, String> get activityTypes => {
+  'competition': tr('Competition'),
+  'training': tr('Training'),
+  'camp': tr('Camp'),
+  'event': tr('Event'),
+  'other': tr('Other'),
 };
 
-const activityStatuses = {
-  'draft': 'Draft (only admins see it)',
-  'open': 'Open for registration',
-  'closed': 'Registration closed',
-  'completed': 'Completed',
-  'archived': 'Archived',
+Map<String, String> get activityStatuses => {
+  'draft': tr('Draft (only admins see it)'),
+  'open': tr('Open for registration'),
+  'closed': tr('Registration closed'),
+  'completed': tr('Completed'),
+  'archived': tr('Archived'),
 };
 
-const raceKinds = {
+Map<String, String> get raceKinds => {
   'campionato_italiano': 'Campionato Italiano',
   'coppa_italia': 'Coppa Italia',
-  'other': 'Other race',
+  'other': tr('Other race'),
 };
 
-const raceFormats = {
-  'sprint': 'Sprint',
-  'middle': 'Middle',
-  'long': 'Long',
-  'relay': 'Relay',
-  'sprint_relay': 'Sprint relay',
+Map<String, String> get raceFormats => {
+  'sprint': tr('Sprint'),
+  'middle': tr('Middle'),
+  'long': tr('Long'),
+  'relay': tr('Relay'),
+  'sprint_relay': tr('Sprint relay'),
 };
 
 const _ages = ['10', '12', '14', '15', '16', '18', '20', 'E', 'A', 'B', 'C',
@@ -58,10 +59,10 @@ const _openCourses = ['OPEN', ..._colours];
 
 /// The category sets a training can offer (codes in category_rules,
 /// 0008_training_categories.sql). Anyone may choose them.
-const trainingCategorySets = {
-  'Level': ['ESPERTO', 'INTERMEDIO', 'PRINCIPIANTI'],
-  'Course': ['LUNGO DIFFICILE', 'LUNGO FACILE', 'CORTO DIFFICILE', 'CORTO FACILE'],
-  'Colours of the national races': _colours,
+Map<String, List<String>> get trainingCategorySets => {
+  tr('Level'): ['ESPERTO', 'INTERMEDIO', 'PRINCIPIANTI'],
+  tr('Course'): ['LUNGO DIFFICILE', 'LUNGO FACILE', 'CORTO DIFFICILE', 'CORTO FACILE'],
+  tr('Colours of the national races'): _colours,
 };
 
 /// The set the [categories] of a training come from, or null.
@@ -259,9 +260,9 @@ class Activity {
 
   /// How the status of a registration is shown: in an event, the answer.
   String statusLabel(String status) => switch (status) {
-        'registered' when isEvent => 'Taking part',
-        'cancelled' when isEvent => 'Not taking part',
-        'cancelled_late' when isEvent => 'Not taking part (cancelled late)',
+        'registered' when isEvent => tr('Taking part'),
+        'cancelled' when isEvent => tr('Not taking part'),
+        'cancelled_late' when isEvent => tr('Not taking part (cancelled late)'),
         _ => registrationStatuses[status] ?? status,
       };
 
@@ -405,12 +406,12 @@ class Activity {
       cancelDeadline == null || !DateTime.now().isAfter(cancelDeadline!);
 }
 
-const questionTypes = {
-  'yes_no': 'Yes / no',
-  'single': 'Single choice',
-  'multi': 'Multiple choice',
-  'text': 'Free text',
-  'number': 'Number',
+Map<String, String> get questionTypes => {
+  'yes_no': tr('Yes / no'),
+  'single': tr('Single choice'),
+  'multi': tr('Multiple choice'),
+  'text': tr('Free text'),
+  'number': tr('Number'),
 };
 
 class Question {
@@ -484,16 +485,16 @@ class Question {
   }
 }
 
-const registrationStatuses = {
-  'registered': 'Registered',
-  'cancelled': 'Cancelled',
-  'cancelled_late': 'Cancelled late',
-  'attended': 'Took part',
-  'no_show': 'Did not show up',
+Map<String, String> get registrationStatuses => {
+  'registered': tr('Registered'),
+  'cancelled': tr('Cancelled'),
+  'cancelled_late': tr('Cancelled late'),
+  'attended': tr('Took part'),
+  'no_show': tr('Did not show up'),
 };
 
 /// How a registration without taking part is shown.
-const comingAlongLabel = 'Just coming along';
+String get comingAlongLabel => tr('Just coming along');
 
 class Registration {
   final String id;
@@ -589,7 +590,7 @@ class Participant {
 /// Human-readable form of an answer value.
 String answerText(Question q, dynamic v) {
   if (v == null) return '–';
-  if (q.type == 'yes_no') return v == true ? 'Yes' : (v == false ? 'No' : '–');
+  if (q.type == 'yes_no') return v == true ? tr('Yes') : (v == false ? tr('No') : '–');
   if (v is List) return v.join(', ');
   return v.toString();
 }

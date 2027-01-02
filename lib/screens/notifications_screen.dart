@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/notification_repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/push.dart';
@@ -54,8 +55,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final result = await change;
       // The question was closed, or the phone never showed it.
       if (on && result == PushState.off && mounted) {
-        showInfo(context, 'Permission was not given. Allow notifications for '
-            'the browser in the phone settings, then try again.');
+        showInfo(context, tr('Permission was not given. Allow notifications for '
+            'the browser in the phone settings, then try again.'));
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -90,36 +91,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget _pushTile() => switch (_push) {
         null => const SizedBox.shrink(),
         PushState.on || PushState.off => SwitchListTile(
-            title: const Text('Notifications on this device'),
+            title: Text(tr('Notifications on this device')),
             subtitle: Text(_busy
-                ? 'One moment… the first time this can take a minute'
-                : 'Also when the app is closed'),
+                ? tr('One moment… the first time this can take a minute')
+                : tr('Also when the app is closed')),
             value: _push == PushState.on,
             onChanged: _busy ? null : _togglePush,
           ),
-        PushState.blocked => const ListTile(
-            leading: Icon(Icons.notifications_off_outlined),
-            title: Text('Notifications are blocked'),
-            subtitle: Text('Allow them for this site in the settings of the '
-                'browser or phone, then open the app again.'),
+        PushState.blocked => ListTile(
+            leading: const Icon(Icons.notifications_off_outlined),
+            title: Text(tr('Notifications are blocked')),
+            subtitle: Text(tr('Allow them for this site in the settings of the '
+                'browser or phone, then open the app again.')),
           ),
-        PushState.needsInstall => const ListTile(
-            leading: Icon(Icons.ios_share),
-            title: Text('Get notifications on this iPhone or iPad'),
-            subtitle: Text('In Safari tap Share → Add to Home Screen, open '
-                'MyOclub from there and come back to this page.'),
+        PushState.needsInstall => ListTile(
+            leading: const Icon(Icons.ios_share),
+            title: Text(tr('Get notifications on this iPhone or iPad')),
+            subtitle: Text(tr('In Safari tap Share → Add to Home Screen, open '
+                'MyOclub from there and come back to this page.')),
           ),
-        PushState.unsupported => const ListTile(
-            leading: Icon(Icons.notifications_off_outlined),
-            title: Text('No notifications on this device'),
-            subtitle: Text('You find the messages here when you open the app.'),
+        PushState.unsupported => ListTile(
+            leading: const Icon(Icons.notifications_off_outlined),
+            title: Text(tr('No notifications on this device')),
+            subtitle: Text(tr('You find the messages here when you open the app.')),
           ),
       };
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(title: Text(tr('Notifications'))),
       body: FutureBuilder<(List<AppNotification>, bool)>(
         future: _data,
         builder: (context, snap) {
@@ -131,16 +132,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           return ListView(children: [
             _pushTile(),
             SwitchListTile(
-              title: const Text('Activities'),
-              subtitle: const Text('When registration opens, and the day before it closes'),
+              title: Text(tr('Activities')),
+              subtitle: Text(tr('When registration opens, and the day before it closes')),
               value: activities,
               onChanged: _toggleActivities,
             ),
             const Divider(),
             if (list.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No messages yet.'),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(tr('No messages yet.')),
               ),
             for (final n in list)
               ListTile(

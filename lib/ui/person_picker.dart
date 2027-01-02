@@ -2,16 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import 'helpers.dart';
 
 /// Admin: choose anyone in the club, e.g. to register a member without the
 /// app. People from outside the club are first added under Manage (for
 /// example in a family called "Ospiti").
 Future<Athlete?> pickClubPerson(BuildContext context, String clubId,
-    {String title = 'Register someone'}) {
+    {String? title}) {
   return showDialog<Athlete>(
     context: context,
-    builder: (_) => _PersonPicker(clubId: clubId, title: title),
+    builder: (_) => _PersonPicker(
+        clubId: clubId, title: title ?? tr('Register someone')),
   );
 }
 
@@ -38,8 +40,8 @@ class _PersonPickerState extends State<_PersonPicker> {
         child: Column(children: [
           TextField(
             autofocus: true,
-            decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search), hintText: 'Name or surname'),
+            decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search), hintText: tr('Name or surname')),
             onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
           ),
           const SizedBox(height: 8),
@@ -56,15 +58,15 @@ class _PersonPickerState extends State<_PersonPicker> {
                             .contains(_query))
                     .toList();
                 if (list.isEmpty) {
-                  return const Text('Nobody found. People from outside the club are '
-                      'added first under Manage.');
+                  return Text(tr('Nobody found. People from outside the club are '
+                      'added first under Manage.'));
                 }
                 return ListView(children: [
                   for (final a in list)
                     ListTile(
                       dense: true,
                       title: Text('${a.lastName} ${a.firstName}'),
-                      subtitle: a.participates ? null : const Text("Doesn't run"),
+                      subtitle: a.participates ? null : Text(tr("Doesn't run")),
                       onTap: () => Navigator.pop(context, a),
                     ),
                 ]);
@@ -74,7 +76,7 @@ class _PersonPickerState extends State<_PersonPicker> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
       ],
     );
   }

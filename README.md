@@ -44,7 +44,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, `0024_budget_race_fees.sql`, `0025_departure.sql`, `0026_club_waiver.sql`, `0027_car_fuel.sql`, `0028_budget_blocks.sql`, `0029_waiver_editable.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, `0024_budget_race_fees.sql`, `0025_departure.sql`, `0026_club_waiver.sql`, `0027_car_fuel.sql`, `0028_budget_blocks.sql`, `0029_waiver_editable.sql`, `0030_club_language.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -200,10 +200,31 @@ again.
    select id from auth.users where email = 'YOUR-EMAIL@example.com';
    ```
 
-3. Sign in to the app. **Create a new club** appears. Create your club, and you
-   become its admin.
+3. Sign in to the app. **Create a new club** appears. Enter the name and the
+   [language](#languages) of your club, and you become its admin.
 4. Open the club → **Manage** and add the families (see below). To have your
    own profile, add yourself too, create your link and open it while signed in.
+
+## Languages
+
+The app is in English, Italian and German. Each club has one language, chosen
+when it is created; an admin changes it under **Manage → Club → Language of the
+club**. Everyone in the club sees the app, reports, PDFs and new notifications
+in it. Other members see the change the next time they open the club.
+
+- Before a club is open (sign-in, invitation), the app uses the last language
+  used on that device, or else the language of the browser.
+- What people type (titles, notes, questions) and the names of the FISO
+  categories are not translated. Messages already sent keep their language.
+- The emails sent by Supabase have one template for all clubs.
+
+For who changes the code: every text is written in English as `tr('Save')`, with
+values as `tr('Cancel {0}?', [name])`. The translations are in
+`lib/l10n/it.dart` and `lib/l10n/de.dart`, with the English text as key. To
+correct a wording, change only the text on the right. `flutter test` fails when
+a text, or an error message of the database, has no translation. The texts of
+the notifications are in `0030_club_language.sql`; change them with a new
+migration.
 
 ## Activities
 
@@ -619,6 +640,7 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0027_car_fuel.sql` | Fuel of each car in the budget; default € 0.04 per km | Run it before using the new app version. In draft budgets, cars that already have km keep € 0.21: check them. |
 | `0028_budget_blocks.sql` | Who paid for an accommodation, blocks of other costs and the club's row in the budget | Run it before using the new app version. |
 | `0029_waiver_editable.sql` | The waiver of each person can be changed in the budget | Run it before using the new app version. |
+| `0030_club_language.sql` | Language of each club: English, Italian or German | Run it before using the new app version: without it the app cannot open the clubs. Existing clubs start in English: change it under **Manage → Club**. |
 
 ## Open points
 
@@ -651,6 +673,7 @@ lib/data/              models and all database calls
                        trip_models = trips; travel_models = travel and
                        accommodation questions; fiso_calendar = reads the FISO csv;
                        pdf = writes the PDF files)
+lib/l10n/              languages: tr() and the Italian and German texts
 lib/screens/           one file per screen
                        (reports = what each CSV/PDF report contains)
 lib/ui/                dialogs, error messages, dates, formatting,

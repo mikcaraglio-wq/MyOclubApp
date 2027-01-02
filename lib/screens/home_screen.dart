@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/notification_repository.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/helpers.dart';
 import 'activities_screen.dart';
 import 'family_screen.dart';
@@ -105,7 +106,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ManageScreen(
           clubId: m.clubId,
           clubName: m.clubName,
+          language: m.language,
           onRenamed: (name) => setState(() => _m = m.withClubName(name)),
+          onLanguageChanged: (code) {
+            setState(() => _m = m.withLanguage(code));
+            setLanguage(code);
+          },
         ),
     ];
     return Scaffold(
@@ -113,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(m.clubName),
         actions: [
           IconButton(
-            tooltip: 'Notifications',
+            tooltip: tr('Notifications'),
             icon: Badge.count(
               count: _unread,
               isLabelVisible: _unread > 0,
@@ -123,12 +129,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           if (m.isAdmin)
             IconButton(
-              tooltip: 'View as a member',
+              tooltip: tr('View as a member'),
               icon: const Icon(Icons.visibility_outlined),
               onPressed: _switching ? null : _startMemberView,
             ),
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: tr('Sign out'),
             icon: const Icon(Icons.logout),
             onPressed: () => signOut(context),
           ),
@@ -138,11 +144,11 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_memberView)
           MaterialBanner(
             leading: const Icon(Icons.visibility_outlined),
-            content: const Text('You see the app as a member. '
-                'What you register or change is real.'),
+            content: Text(tr('You see the app as a member. '
+                'What you register or change is real.')),
             actions: [
               TextButton(
-                  onPressed: _stopMemberView, child: const Text('Back to admin')),
+                  onPressed: _stopMemberView, child: Text(tr('Back to admin'))),
             ],
           ),
         Expanded(child: pages[_tab]),
@@ -154,11 +160,11 @@ class _HomeScreenState extends State<HomeScreen> {
           _countUnread();
         },
         destinations: [
-          const NavigationDestination(icon: Icon(Icons.event), label: 'Activities'),
-          const NavigationDestination(icon: Icon(Icons.family_restroom), label: 'Family'),
+          NavigationDestination(icon: const Icon(Icons.event), label: tr('Activities')),
+          NavigationDestination(icon: const Icon(Icons.family_restroom), label: tr('Family')),
           if (m.isAdmin)
-            const NavigationDestination(
-                icon: Icon(Icons.admin_panel_settings), label: 'Manage'),
+            NavigationDestination(
+                icon: const Icon(Icons.admin_panel_settings), label: tr('Manage')),
         ],
       ),
     );

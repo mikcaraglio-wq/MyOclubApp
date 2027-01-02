@@ -5,6 +5,7 @@ import '../data/activity_repository.dart';
 import '../data/reports.dart';
 import '../data/repository.dart';
 import '../data/travel_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/dates.dart';
 import '../ui/helpers.dart';
 import '../ui/report_export.dart';
@@ -45,7 +46,7 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
         if (!r.answers.containsKey(q.id)) continue;
         final v = r.answers[q.id];
         if (q.type == 'number') {
-          counts['Total'] = (counts['Total'] ?? 0) + ((v as num?)?.round() ?? 0);
+          counts[tr('Total')] = (counts[tr('Total')] ?? 0) + ((v as num?)?.round() ?? 0);
           continue;
         }
         final keys = v is List ? v.map((e) => e.toString()) : [answerText(q, v)];
@@ -63,11 +64,11 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Registrations · ${widget.activity.title}'),
+        title: Text(tr('Registrations · {0}', [widget.activity.title])),
         actions: [
           // Fresh data at the moment of the export, with card numbers.
           ReportMenuButton(
-            tooltip: 'Export the registrations',
+            tooltip: tr('Export the registrations'),
             makeReport: () async => activityReport(
               widget.activity,
               widget.questions,
@@ -90,7 +91,7 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
           final byCategory = <String, int>{};
           final along = active.where((r) => r.comingAlong).length;
           for (final r in active.where((r) => !r.comingAlong)) {
-            final c = r.category == null ? 'No category' : categoryLabel(r.category!);
+            final c = r.category == null ? tr('No category') : categoryLabel(r.category!);
             byCategory[c] = (byCategory[c] ?? 0) + 1;
           }
           final travel = travelTotals(active.map((r) => r.travel));
@@ -102,16 +103,21 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text('Summary', style: text.titleMedium),
+                Text(tr('Summary'), style: text.titleMedium),
                 const SizedBox(height: 4),
                 if (widget.activity.isEvent)
-                  Text('${active.length} taking part · ${cancelled.length} not taking part'
-                      '${lateCount == 0 ? '' : ' ($lateCount cancelled late)'}')
+                  Text([
+                    tr('{0} taking part', [active.length]),
+                    tr('{0} not taking part', [cancelled.length]),
+                    if (lateCount > 0) tr('{0} cancelled late', [lateCount]),
+                  ].join(' · '))
                 else
-                  Text('${active.length - along} registered · '
-                    '${along == 0 ? '' : '$along just coming along · '}'
-                    '${cancelled.length - lateCount} '
-                    'cancelled in time · $lateCount cancelled late'),
+                  Text([
+                    tr('{0} registered', [active.length - along]),
+                    if (along > 0) tr('{0} just coming along', [along]),
+                    tr('{0} cancelled in time', [cancelled.length - lateCount]),
+                    tr('{0} cancelled late', [lateCount]),
+                  ].join(' · ')),
                 if (byCategory.isNotEmpty && !widget.activity.isEvent)
                   Text(byCategory.entries.map((e) => '${e.key}: ${e.value}').join(' · ')),
                 if (travel.isNotEmpty) Text(travel),
@@ -119,15 +125,16 @@ class _AdminRegistrationsScreenState extends State<AdminRegistrationsScreen> {
                   const SizedBox(height: 8),
                   Text(e.key.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(e.value.isEmpty
-                      ? 'No answers'
+                      ? tr('No answers')
                       : e.value.entries.map((c) => '${c.key}: ${c.value}').join(' · ')),
                 ],
                 const Divider(height: 32),
                 Row(children: [
-                  Expanded(child: Text(widget.activity.isEvent ? 'People' : 'Athletes', style: text.titleMedium)),
+                  Expanded(child: Text(widget.activity.isEvent ? tr('People') : tr('Athletes'), style: text.titleMedium)),
                   FilterChip(
-                    label: Text('${widget.activity.isEvent ? 'Show not taking part' : 'Show cancelled'}'
-                        ' (${cancelled.length})'),
+                    label: Text(widget.activity.isEvent
+                        ? tr('Show not taking part ({0})', [cancelled.length])
+                        : tr('Show cancelled ({0})', [cancelled.length])),
                     selected: _showCancelled,
                     onSelected: (v) => setState(() => _showCancelled = v),
                   ),
@@ -165,11 +172,12 @@ class _RegistrationCard extends StatelessWidget {
       r.travel.describe(),
       for (final q in questions)
         if (r.answers.containsKey(q.id)) '${q.label}: ${answerText(q, r.answers[q.id])}',
-      if (r.notes != null && r.notes!.isNotEmpty) 'Note: ${r.notes}',
-      if (r.adminNote != null && r.adminNote!.isNotEmpty) 'Direttivo note: ${r.adminNote}',
+      if (r.notes != null && r.notes!.isNotEmpty) tr('Note: {0}', [r.notes]),
+      if (r.adminNote != null && r.adminNote!.isNotEmpty) tr('Direttivo note: {0}', [r.adminNote]),
       if (!r.isActive)
-        '${activity.statusLabel(r.status)}'
-            '${r.cancelledAt != null ? ' on ${fmtDateTime(r.cancelledAt!)}' : ''}',
+        r.cancelledAt == null
+            ? activity.statusLabel(r.status)
+            : tr('{0} on {1}', [activity.statusLabel(r.status), fmtDateTime(r.cancelledAt!)]),
     ].where((l) => l.isNotEmpty).toList();
 
     return Card(

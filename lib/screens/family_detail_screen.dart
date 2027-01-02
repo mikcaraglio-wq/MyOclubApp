@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../l10n/l10n.dart';
 import '../ui/family_picker.dart';
 import '../ui/helpers.dart';
 import 'athlete_form_screen.dart';
@@ -45,9 +46,9 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
 
   Future<void> _rename(Family f) async {
     final name = await askText(context,
-        title: 'Rename family',
-        label: 'Family name',
-        confirm: 'Save',
+        title: tr('Rename family'),
+        label: tr('Family name'),
+        confirm: tr('Save'),
         initial: f.name);
     if (name == null || name.isEmpty || name == f.name) return;
     await _run(() => _repo.renameFamily(f.id, name));
@@ -55,7 +56,7 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
 
   Future<void> _deleteFamily(Family f) async {
     final ok = await confirmDelete(context,
-        title: 'Delete the family ${f.name}?', message: 'The family is empty.');
+        title: tr('Delete the family {0}?', [f.name]), message: tr('The family is empty.'));
     if (!ok) return;
     try {
       await _repo.deleteFamily(f.id);
@@ -94,8 +95,8 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
       return;
     }
     final delete = await confirmDelete(context,
-        title: 'Delete the family ${from.name}?',
-        message: '${p.fullName} was the last person in it.');
+        title: tr('Delete the family {0}?', [from.name]),
+        message: tr('{0} was the last person in it.', [p.fullName]));
     try {
       if (delete) await _repo.deleteFamily(from.id);
       if (mounted) Navigator.pop(context);
@@ -113,18 +114,18 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Disconnect the login of ${p.fullName}?'),
-        content: const Text(
-            'That account loses access to this profile and to its children. '
+        title: Text(tr('Disconnect the login of {0}?', [p.fullName])),
+        content: Text(
+            tr('That account loses access to this profile and to its children. '
             'The profile, registrations and balance stay. You can then send '
-            'a new link.'),
+            'a new link.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Disconnect')),
+              child: Text(tr('Disconnect'))),
         ],
       ),
     );
@@ -134,42 +135,42 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
   Widget _personTile(Family family, Athlete p) {
     final connected = p.login == LoginStatus.connected;
     final status = switch (p.login) {
-      LoginStatus.connected => 'Login connected',
-      LoginStatus.linkSent => 'Link created, not used yet',
-      LoginStatus.none => 'No login',
+      LoginStatus.connected => tr('Login connected'),
+      LoginStatus.linkSent => tr('Link created, not used yet'),
+      LoginStatus.none => tr('No login'),
     };
     return Card(
       child: ListTile(
         leading: Icon(p.isChild ? Icons.child_care : Icons.person),
         title: Text(p.fullName),
         subtitle: Text([
-          p.isChild ? 'Child' : 'Parent / adult',
-          if (!p.participates) "doesn't take part in activities",
+          p.isChild ? tr('Child') : tr('Parent / adult'),
+          if (!p.participates) tr("doesn't take part in activities"),
           if (p.membership != null)
             membershipLabels[p.membership] ?? p.membership!,
           status,
           if (p.participates && (p.sex == null || p.birthYear == null))
-            'sex or birth year missing',
+            tr('sex or birth year missing'),
         ].join(' · ')),
         onTap: () => _openForm(person: p),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              tooltip: 'Move to another family',
+              tooltip: tr('Move to another family'),
               icon: const Icon(Icons.drive_file_move_outline),
               onPressed: () => _move(family, p),
             ),
             connected
                 ? IconButton(
-                    tooltip: 'Disconnect login',
+                    tooltip: tr('Disconnect login'),
                     icon: const Icon(Icons.link_off),
                     onPressed: () => _disconnect(p),
                   )
                 : IconButton(
                     tooltip: p.login == LoginStatus.linkSent
-                        ? 'Create a new login link'
-                        : 'Create login link',
+                        ? tr('Create a new login link')
+                        : tr('Create login link'),
                     icon: const Icon(Icons.add_link),
                     onPressed: () => _createLink(p),
                   ),
@@ -187,18 +188,18 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
         final family = snap.data;
         return Scaffold(
           appBar: AppBar(
-            title: Text(family?.name ?? 'Family'),
+            title: Text(family?.name ?? tr('Family')),
             actions: [
               if (family != null)
                 IconButton(
-                  tooltip: 'Rename family',
+                  tooltip: tr('Rename family'),
                   icon: const Icon(Icons.edit),
                   onPressed: () => _rename(family),
                 ),
               // Only an empty family: delete its people first.
               if (family != null && family.people.isEmpty)
                 IconButton(
-                  tooltip: 'Delete family',
+                  tooltip: tr('Delete family'),
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => _deleteFamily(family),
                 ),
@@ -213,9 +214,9 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                       child: ListView(
                         padding: const EdgeInsets.all(16),
                         children: [
-                          const Text(
-                              'Parents can see and register every child in '
-                              'this family once their login is connected.'),
+                          Text(
+                              tr('Parents can see and register every child in '
+                              'this family once their login is connected.')),
                           const SizedBox(height: 8),
                           for (final p in family.people) _personTile(family, p),
                           const SizedBox(height: 8),
@@ -225,12 +226,12 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                             children: [
                               FilledButton.icon(
                                 icon: const Icon(Icons.person_add),
-                                label: const Text('Add parent'),
+                                label: Text(tr('Add parent')),
                                 onPressed: () => _openForm(role: 'parent'),
                               ),
                               OutlinedButton.icon(
                                 icon: const Icon(Icons.child_care),
-                                label: const Text('Add child'),
+                                label: Text(tr('Add child')),
                                 onPressed: () => _openForm(),
                               ),
                             ],

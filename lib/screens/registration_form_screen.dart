@@ -4,6 +4,7 @@ import '../data/activity_models.dart';
 import '../data/activity_repository.dart';
 import '../data/models.dart';
 import '../data/travel_models.dart';
+import '../l10n/l10n.dart';
 import '../ui/helpers.dart';
 import '../ui/travel_questions.dart';
 
@@ -116,10 +117,10 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     if (_options == null) {
       return TextFormField(
         controller: _category,
-        decoration: const InputDecoration(labelText: 'Category *', hintText: 'e.g. M14'),
+        decoration: InputDecoration(labelText: tr('Category *'), hintText: tr('e.g. {0}', ['M14'])),
         textCapitalization: TextCapitalization.characters,
         onChanged: (_) => setState(() {}),
-        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+        validator: (v) => (v == null || v.trim().isEmpty) ? tr('Required') : null,
       );
     }
     return FutureBuilder<List<CategoryOption>>(
@@ -134,26 +135,26 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           children: [
             if (incomplete)
               Text(
-                'Sex or birth year is missing in the profile of ${ath.firstName}, '
-                'so the age categories are not available. Ask your club admin to add it.',
+                tr('Sex or birth year is missing in the profile of {0}, '
+                'so the age categories are not available. Ask your club admin to add it.', [ath.firstName]),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               )
             else if (snap.data!.isEmpty)
-              Text('This activity has no category for ${ath.firstName}.'),
+              Text(tr('This activity has no category for {0}.', [ath.firstName])),
             if (snap.data!.isNotEmpty)
               DropdownButtonFormField<String>(
                 initialValue: _category.text.isEmpty ? null : _category.text,
-                decoration: const InputDecoration(labelText: 'Category *'),
+                decoration: InputDecoration(labelText: tr('Category *')),
                 items: [
                   for (final o in snap.data!)
                     DropdownMenuItem(
                         value: o.code,
                         child: Text(o.isDefault
-                            ? '${categoryLabel(o.code)} (age category)'
+                            ? tr('{0} (age category)', [categoryLabel(o.code)])
                             : categoryLabel(o.code))),
                 ],
                 onChanged: (v) => setState(() => _category.text = v ?? ''),
-                validator: (v) => v == null ? 'Required' : null,
+                validator: (v) => v == null ? tr('Required') : null,
               ),
           ],
         );
@@ -191,7 +192,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     if (!_yes) return _decline();
     if (!_form.currentState!.validate()) return;
     if (_hasCategory && _opt(_category) == null) {
-      showInfo(context, 'Choose a category first.');
+      showInfo(context, tr('Choose a category first.'));
       return;
     }
 
@@ -206,7 +207,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       final v = _answers[q.id];
       final empty = v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty);
       if (empty) {
-        showInfo(context, 'Please answer: ${q.label}');
+        showInfo(context, tr('Please answer: {0}', [q.label]));
         return;
       }
     }
@@ -250,9 +251,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               Text(label),
               const SizedBox(height: 4),
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Yes')),
-                  ButtonSegment(value: false, label: Text('No')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(tr('Yes'))),
+                  ButtonSegment(value: false, label: Text(tr('No'))),
                 ],
                 selected: _answers[q.id] is bool ? {_answers[q.id] as bool} : <bool>{},
                 emptySelectionAllowed: true,
@@ -334,20 +335,20 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             Text(a.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             if (a.isEvent) ...[
-              const Text('Taking part?'),
+              Text(tr('Taking part?')),
               const SizedBox(height: 4),
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Yes')),
-                  ButtonSegment(value: false, label: Text('No')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(tr('Yes'))),
+                  ButtonSegment(value: false, label: Text(tr('No'))),
                 ],
                 selected: {_yes},
                 onSelectionChanged: (s) => setState(() => _yes = s.first),
               ),
             ] else
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Taking part')),
+                segments: [
+                  ButtonSegment(value: false, label: Text(tr('Taking part'))),
                   ButtonSegment(value: true, label: Text(comingAlongLabel)),
                 ],
                 selected: {_comingAlong},
@@ -357,16 +358,16 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             // Nothing else to ask after a "no".
             if (_yes) ..._details(visible),
             if (!_yes && registered && !a.freeCancellationNow)
-              const Text('The free cancellation deadline has passed. The costs the club '
-                  'has already paid will be charged.'),
+              Text(tr('The free cancellation deadline has passed. The costs the club '
+                  'has already paid will be charged.')),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: Text(a.isEvent
-                  ? 'Save'
+                  ? tr('Save')
                   : registered
-                      ? 'Save changes'
-                      : 'Register'),
+                      ? tr('Save changes')
+                      : tr('Register')),
             ),
           ],
         ),
@@ -379,24 +380,24 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         if (!_comingAlong && !widget.activity.isEvent)
           TextFormField(
             controller: _siCard,
-            decoration: const InputDecoration(labelText: 'SI card'),
+            decoration: InputDecoration(labelText: tr('SI card')),
             keyboardType: TextInputType.number,
           ),
         TravelQuestions(form: _travel, onChanged: () => setState(() {})),
         for (final q in visible) _questionField(q),
         TextFormField(
           controller: _notes,
-          decoration: const InputDecoration(
-            labelText: 'Note',
-            helperText: "Visible to everyone under \"Who's coming\"",
+          decoration: InputDecoration(
+            labelText: tr('Note'),
+            helperText: tr("Visible to everyone under \"Who's coming\""),
           ),
           maxLines: null,
         ),
         TextFormField(
           controller: _adminNote,
           decoration: InputDecoration(
-            labelText: 'Note for the ${widget.clubName} Direttivo only',
-            helperText: 'Only the club admins can read it',
+            labelText: tr('Note for the {0} Direttivo only', [widget.clubName]),
+            helperText: tr('Only the club admins can read it'),
           ),
           maxLines: null,
         ),
