@@ -475,8 +475,8 @@ about them.
 
 ### Draft, closing and PDF
 
-A budget is a **draft** while you fill it in: every change is saved with
-**Save** and nobody else sees it. The **PDF** icon downloads the budget
+A budget is a **draft** while you fill it in: changes are kept only
+after **Save changes**, in the bar at the bottom, and nobody else sees it. The **PDF** icon downloads the budget
 tables as a PDF file, at any stage.
 
 **Close budget** writes each person's total to their club balance (amounts of

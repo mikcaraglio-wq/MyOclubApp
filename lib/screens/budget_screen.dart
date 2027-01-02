@@ -186,11 +186,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       tooltip: 'Download PDF',
                       icon: const Icon(Icons.picture_as_pdf_outlined),
                       onPressed: _busy ? null : () => _pdf(b)),
-                if (b != null && !b.isFinal)
-                  TextButton(
-                      onPressed: _busy ? null : () => _save(b), child: const Text('Save')),
               ],
             ),
+            bottomNavigationBar: b == null || b.isFinal ? null : _saveBar(b),
             body: snap.hasError
                 ? Center(child: Text(errorText(snap.error!)))
                 : b == null
@@ -199,6 +197,37 @@ class _BudgetScreenState extends State<BudgetScreen> {
           ),
         );
       },
+    );
+  }
+
+  /// Always visible below a draft: whether there are unsaved changes, and the
+  /// button to save them.
+  Widget _saveBar(Budget b) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: _dirty ? scheme.errorContainer : scheme.surfaceContainerHigh,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                _dirty
+                    ? 'Changes not saved: they are lost if you reload the page.'
+                    : 'No changes to save.',
+                style: TextStyle(color: _dirty ? scheme.onErrorContainer : null),
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Save changes'),
+              onPressed: _busy || !_dirty ? null : () => _save(b),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
