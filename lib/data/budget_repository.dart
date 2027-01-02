@@ -189,7 +189,7 @@ class BudgetRepo {
         // One fee per race, or a single one when there are no races.
         ..entryFee = races.isEmpty ? _numOrNull(p['entry_fee']) : null
         ..otherDue = _num(p['other_debit'])
-        ..waiver = _num(p['waiver'])
+        ..typedWaiver = _numOrNull(p['waiver'])
         ..other = _num(p['other_credit']);
       final fees = p['race_fees'] as Map<String, dynamic>? ?? const {};
       for (final r in races) {
@@ -300,7 +300,7 @@ class BudgetRepo {
   /// Saves, then closes the budget: the totals go into the club balance.
   Future<void> finalize(Budget b,
       {required String clubId, String? tripId, String? activityId}) async {
-    b.fixDepartures();
+    b.fixDefaults();
     await save(b, clubId: clubId, tripId: tripId, activityId: activityId);
     await _db.rpc('finalize_budget', params: {'p_budget': b.id, 'p_lines': b.balanceLines()});
     b.status = 'final';

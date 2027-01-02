@@ -466,7 +466,7 @@ void main() {
     b.sortLines();
     expect(order(), ['B', 'D', 'E', 'A', 'C']);
     expect(b.travelCost(who('E')), 20);
-    b.fixDepartures();
+    b.fixDefaults();
     expect(who('A').toRow('b')['departure'], 'torino');
 
     // Not travelling with the club: last, whatever the place. Someone whose
@@ -489,15 +489,19 @@ void main() {
         [false, true, true, false]);
     List<BudgetLine> lines() => [
           BudgetLine(athleteId: 'a', name: 'A', hasWaiverRight: true, defaultEntryFee: 15),
-          BudgetLine(athleteId: 'b', name: 'B', defaultEntryFee: 15)..waiver = 9,
+          BudgetLine(athleteId: 'b', name: 'B', defaultEntryFee: 15, typedWaiver: 9),
         ];
     final b = Budget(lines: lines(), juniorWaiver: 5);
-    expect([for (final l in b.lines) l.waiver], [5, 0]);
-    b.juniorWaiver = 7;
+    expect([for (final l in b.lines) l.waiver], [5, 9]); // B's was typed
+    b.juniorWaiver = 7; // starts the column again
     expect([for (final l in b.lines) b.total(l)], [8, 15]);
-    // A closed budget keeps the waivers it was closed with.
-    final closed = Budget(lines: lines(), status: 'final');
-    expect([for (final l in closed.lines) l.waiver], [0, 9]);
+    b.lines.first.typedWaiver = 0; // 0 is an amount, not "use the default"
+    b.applyWaivers();
+    expect(b.total(b.lines.first), 15);
+    // Only typed amounts are saved, and all of them when closing.
+    expect([for (final l in b.lines) l.toRow('b')['waiver']], [0, null]);
+    b.fixDefaults();
+    expect([for (final l in b.lines) l.toRow('b')['waiver']], [0, 0]);
   });
 
   test('Blocks, who paid, and the cost for the club', () {

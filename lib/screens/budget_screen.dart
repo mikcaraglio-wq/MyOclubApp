@@ -297,7 +297,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
         const SizedBox(height: 24),
         Text('Waiver from the club', style: text.titleMedium),
         const Text('Given to each person with the right for the club waiver: juniors, '
-            'unless changed in the profile.'),
+            'unless changed in the profile. A new amount here replaces all the waivers '
+            'typed in the table.'),
         Row(children: [
           const Text('€ '),
           _NumField(
@@ -456,7 +457,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     v == null ? l.raceFees.remove(r.id) : l.raceFees[r.id] = v),
               ),
         ),
-      (column: _col('Owed:\nwaiver'), cell: (l) => money(l.waiver)),
+      (
+        column: _col('Owed:\nwaiver'),
+        cell: (l) => _NumField(
+              enabled: edit,
+              // A new waiver from the club empties these fields: new keys.
+              key: ValueKey('${l.athleteId}-waiver-${b.juniorWaiver}'),
+              value: l.typedWaiver,
+              hint: _fmt(b.defaultWaiver(l)),
+              onChanged: (v) => _changed(() {
+                l.typedWaiver = v;
+                b.applyWaivers();
+              }),
+            ),
+      ),
     ];
 
     final List<_Column<BudgetLine>> travel = [

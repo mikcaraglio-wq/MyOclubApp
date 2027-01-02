@@ -69,8 +69,12 @@ class BudgetLine {
   /// before the blocks, see [Budget.hasOldOther].
   double otherDue;
 
-  /// Worked out by [Budget.applyWaivers]; as saved in a closed budget.
-  double waiver;
+  /// Typed by the admin, null = default: the waiver from the club if they have
+  /// the right, else 0.
+  double? typedWaiver;
+
+  /// The amount that counts, set by [Budget.applyWaivers].
+  double waiver = 0;
   double other;
 
   BudgetLine({
@@ -96,7 +100,7 @@ class BudgetLine {
     Map<String, double>? blockOwed,
     Map<String, double>? blockWeights,
     this.otherDue = 0,
-    this.waiver = 0,
+    this.typedWaiver,
     this.other = 0,
   })  : raceFees = raceFees ?? {},
         blockOwed = blockOwed ?? {},
@@ -139,7 +143,7 @@ class BudgetLine {
             },
         },
         'other_debit': otherDue,
-        'waiver': waiver,
+        'waiver': typedWaiver,
         'other_credit': other,
       };
 }
@@ -268,8 +272,13 @@ class Budget {
   /// What the club gives to each person with the right for the waiver.
   double _juniorWaiver;
   double get juniorWaiver => _juniorWaiver;
+
+  /// A new amount starts the waiver column again: typed waivers are dropped.
   set juniorWaiver(double v) {
     _juniorWaiver = v;
+    for (final l in lines) {
+      l.typedWaiver = null;
+    }
     applyWaivers();
   }
 
@@ -299,13 +308,14 @@ class Budget {
         blocks = blocks ?? [] {
     hasOldOther = lines.any((l) => l.otherDue != 0 || l.other != 0);
     sortLines();
-    if (!isFinal) applyWaivers();
+    applyWaivers();
   }
 
-  /// The waiver of everyone. Not in a closed budget, which keeps its own.
+  double defaultWaiver(BudgetLine l) => l.hasWaiverRight ? _juniorWaiver : 0;
+
   void applyWaivers() {
     for (final l in lines) {
-      l.waiver = l.hasWaiverRight ? _juniorWaiver : 0;
+      l.waiver = l.typedWaiver ?? defaultWaiver(l);
     }
   }
 
@@ -352,12 +362,12 @@ class Budget {
     removeUnusedLines();
   }
 
-  /// Before closing: saves everyone's place, so that a new address does not
-  /// change a closed budget.
-  void fixDepartures() {
-    if (!hasDepartures) return;
+  /// Before closing: saves everyone's waiver and place, so that a change in
+  /// the profile does not change a closed budget.
+  void fixDefaults() {
     for (final l in lines) {
-      l.departure = l.leavesFrom;
+      l.typedWaiver = l.waiver;
+      if (hasDepartures) l.departure = l.leavesFrom;
     }
   }
 

@@ -44,7 +44,7 @@ See [Open points](#open-points) for what is still undecided.
    `supabase/migrations/0001_init.sql` and click **Run**. It should say
    "Success. No rows returned". Then do the same, in order, for every other
    file in `supabase/migrations/` (`0002_activities.sql`, `0003_families.sql`,
-   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, `0024_budget_race_fees.sql`, `0025_departure.sql`, `0026_club_waiver.sql`, `0027_car_fuel.sql`, `0028_budget_blocks.sql`, …).
+   `0004_categories.sql`, `0005_elite_age.sql`, `0006_registration_notes.sql`, `0007_senior_open.sql`, `0008_training_categories.sql`, `0009_trips.sql`, `0010_deletions.sql`, `0011_budgets.sql`, `0012_budget_close_payments.sql`, `0013_athlete_address.sql`, `0014_athlete_contacts.sql`, `0015_athlete_membership.sql`, `0016_race_category_members.sql`, `0017_member_view.sql`, `0018_travel_questions.sql`, `0019_coming_along.sql`, `0020_family_partners.sql`, `0021_events.sql`, `0022_notifications.sql`, `0023_no_club_deletion.sql`, `0024_budget_race_fees.sql`, `0025_departure.sql`, `0026_club_waiver.sql`, `0027_car_fuel.sql`, `0028_budget_blocks.sql`, `0029_waiver_editable.sql`, …).
    Each file is run **once**. When a new step arrives, run only its new file
    (see [Updating](#updating-an-existing-installation)).
 3. Open **Authentication → URL Configuration** and set **Site URL** to
@@ -432,7 +432,7 @@ your own blocks, total.
 |---|---|---|
 | Class | from the registrations. Trips have one column per race; "–" = no class, or not taking part | |
 | Due: entry fee | the FISO fee (below). Trips have one column per race; "–" = not entered in that race | you can type a fee there too, e.g. for an entry on the spot |
-| Owed: waiver | the **waiver from the club** (below) if they have the right, else 0 | not editable here |
+| Owed: waiver | the **waiver from the club** (below) if they have the right, else 0 | can be changed for one person |
 | Leaves from | from the registration, otherwise from the postcode of their address | people are grouped and coloured by it; those not travelling with the club (travel 0 and no car) are at the end, without colour. Not in trainings and events |
 | Travel 0–1, Accom. 0–1 | 1 if they said yes at registration, else 0 | e.g. 0.5 for half the trip, or a baby |
 | Car | their answer to "Can you put your car?" | |
@@ -459,6 +459,7 @@ pay in the end + the cost for the club.
 **Right for club waiver at competitions** in their profile. By default juniors
 (M/W20 or younger in the year of the trip or activity) have it; an admin can
 switch it on or off for anyone under **Manage** → person. Only admins see it.
+A new amount starts the whole waiver column again: waivers typed there are lost.
 
 **Cars** – km × € per km (default 0.04, without fuel) + fuel + highway + other, for each person whose
 car drove athletes. **Accommodation** – one line per place, with its total
@@ -614,9 +615,10 @@ Run the files you haven't run yet, in order, then restart the app.
 | `0023_no_club_deletion.sql` | Admins can no longer delete the club | – |
 | `0024_budget_race_fees.sql` | One entry fee per race in the budget of a trip | Run it before using the new app version. Fees already typed for a trip are split evenly among the person's races (the total stays the same): check them in budgets that are still drafts. |
 | `0025_departure.sql` | Where people leave from; car costs shared by place in the budget | Run it before using the new app version. Draft budgets are worked out again by place; budgets already closed don't change unless you reopen them. |
-| `0026_club_waiver.sql` | Right for the club waiver in the profile (admins only); waiver from the club in the budget | Run it before using the new app version. Waivers typed by hand in budgets still in draft are replaced by the new amount: enter it there. Closed budgets keep theirs unless you reopen them. |
+| `0026_club_waiver.sql` | Right for the club waiver in the profile (admins only); waiver from the club in the budget | Run it before using the new app version. Closed budgets keep their waivers. |
 | `0027_car_fuel.sql` | Fuel of each car in the budget; default € 0.04 per km | Run it before using the new app version. In draft budgets, cars that already have km keep € 0.21: check them. |
 | `0028_budget_blocks.sql` | Who paid for an accommodation, blocks of other costs and the club's row in the budget | Run it before using the new app version. |
+| `0029_waiver_editable.sql` | The waiver of each person can be changed in the budget | Run it before using the new app version. |
 
 ## Open points
 
